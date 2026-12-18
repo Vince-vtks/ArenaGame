@@ -26,3 +26,44 @@ Saved/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Godot 4. Keep source assets, .import files, .uid files and export presets.
+.godot/
+.import/
+export_credentials.cfg
+/.tools/
+/Source/export_templates/
+/Source/feature_profiles/
+/Source/script_templates/
+/Source/text_editor_themes/
+
+# Local builds and release packages. Keep the manuals and license.
+/Build/*
+!/Build/LEGGIMI.txt
+!/Build/MOSSE.md
+!/Build/LICENZE-GODOT.txt
+/Versione-*/
+*.zip
+*.exe
+*.pck
+
+# Local test results. Keep only the screenshots linked in README.
+/Verifica/*
+!/Verifica/piano5.png
+!/Verifica/rise.png
+!/Verifica/sync.png
+!/Verifica/salvo.png
+!/Verifica/weapon.png
+!/Verifica/shock.png
+*.log
+
+# Python, local configuration and signing keys
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.keystore
