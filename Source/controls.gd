@@ -29,7 +29,7 @@ var pad_page=false
 var blocked=false
 var last_binding=""
 var target=Vector2.ZERO
-var path="user://comandi-carnage.cfg"
+var path="user://comandi-carnage-develop.cfg"
 var virtual=false
 
 func defaults():

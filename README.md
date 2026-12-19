@@ -1,11 +1,14 @@
-# Iron Rebellion · Carnage Edition 1.0
+# Iron Rebellion · Carnage Develop 1.1.0-D1
 
 Edizione alternativa di Iron Rebellion 6.0 per Windows x64. Contiene violenza grafica in pixel art. Nel menu **Impostazioni → Splatter** puoi ridurre o disattivare sangue, schizzi e smembramenti. Il profilo iniziale è Carnage.
 
-Questo branch contiene la prova delle modifiche a motosega e schizzi. Per giocare a questa revisione importa **Source/project.godot** con Godot 4.4.1 Standard e premi F5. Lo ZIP della Carnage Edition 1.0 rimane quello originale.
+Scarica lo [ZIP Windows della pre-release Develop](https://github.com/Vince-vtks/ArenaGame/releases/download/carnage-v1.1.0-develop.1/IronRebellion-Carnage-Develop-Windows.zip) e decomprimilo in una cartella separata. Apri **Build/IronRebellion-Carnage.exe** lasciando accanto il PCK. Il menu identifica la versione con **DEVELOP 1.1.0-D1**. I comandi e i record di Develop usano file distinti dalla stabile. Per avviare i sorgenti importa **Source/project.godot** in Godot 4.4.1 Standard e premi F5.
+
+In **Impossibile** combatti con le stesse regole di Incubo e una sola vita. Al primo Game Over ricominci dall’inizio. Con il pompa ogni scorta dà fino a sei cartucce, per un massimo di 6 nel caricatore e 12 in riserva. La Revolver mantiene il limite di 6 + 6.
 
 - [Comandi e avvio](Build/CARNAGE-LEGGIMI.txt)
 - [Manuale delle 30 tecniche](Build/CARNAGE-MOSSE.md)
+- [Registro di Carnage Develop](Registro-Develop.md)
 - [Registro e test della revisione](Registro-Motosega.md)
 - [Rapporto di collaudo della versione 1.0](Rapporto-Carnage.md)
 - [Registro di sviluppo](Registro-Carnage.md)
@@ -30,7 +33,7 @@ Dopo il primo taglio, colpisci con la spada, il pompa o la Revolver. Il simbolo 
 
 ## Ricostruzione e prove
 
-L'archivio sorgenti locale include l'editor Godot 4.4.1, l'eseguibile console e il template Windows x64 nella cartella .tools. In una copia senza questi strumenti installali nella stessa cartella, compreso il template windows_release_x86_64.exe. Da PowerShell nella radice del progetto esegui
+Per ricostruire il progetto installa l'editor Godot 4.4.1, l'eseguibile console e il template Windows x64 **windows_release_x86_64.exe** nella cartella .tools. Da PowerShell nella radice del progetto esegui
 
 ```powershell
 & .tools/Godot_v4.4.1-stable_win64_console.exe --headless --path Source --import
@@ -45,4 +48,4 @@ Le prove scrivono i log e i CSV in Verifica-Carnage. La modalità grafica scrive
 
 ## Distribuzione
 
-Usa lo ZIP Windows Carnage per i giocatori. L'archivio locale Sorgenti include editor, codice, asset, manuali e verifiche. La cartella Build locale può contenere anche gli eseguibili della 6.0, esclusi dal pacchetto Carnage. Per tornare alla versione classica usa la relativa coppia EXE e PCK o il suo archivio originale.
+La pre-release usa il branch **feature/carnage-chainsaw-splatter**. Le versioni stabili restano su **main** (v6.0.0) e **carnage-edition** (carnage-v1.0.0). I due archivi Carnage usano gli stessi nomi per EXE e PCK. Tienili in cartelle separate.

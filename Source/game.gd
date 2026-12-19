@@ -10,6 +10,9 @@ var mission=-1
 const NAMES = ["PORTO DI RUGGINE","PASSO BOREALE","CITTADELLA ZERO","GUGLIA VOLTA"]
 const CHIEFS = ["MASTICE","NAUTILO","SOVRANO"]
 const CAPACITY=6
+const PROFILE_PATH="user://profilo-carnage-develop.cfg"
+const PUMP_RESERVE=12
+const ARC_RESERVE=6
 const RANKS=["D","C","B","A","S","SS","SSS"]
 var reserve=0
 var fire_buffer=0
@@ -118,14 +121,22 @@ var flight=0
 var salvo_hit=false
 var salvo_dodge=false
 const Moves=preload("res://moves.gd")
-const LEVELS=["FACILE","NORMALE","DIFFICILE","INCUBO"]
+const LEVELS=["FACILE","NORMALE","DIFFICILE","INCUBO","IMPOSSIBILE"]
+const NIGHTMARE=3
+const IMPOSSIBLE=4
 const PARRY=[14,11,9,7]
 const ROLL=[9,7,6,5]
 const COOLDOWN=[38,46,49,52]
+# Only tier may index combat tables. Difficulty is the menu and record ID.
 var difficulty=1
+var tier:int:
+	get: return NIGHTMARE if difficulty==IMPOSSIBLE else difficulty
+var one_life:bool:
+	get: return difficulty==IMPOSSIBLE and not lab and not training
+var run_level=-1
 var aim=Vector2.RIGHT
 var stick=Vector2.ZERO
-var clip=6
+var clip=CAPACITY
 var loading=0
 var recoil=0
 var charge=0
@@ -279,7 +290,7 @@ func _ready():
 	music.stream = load("res://art/bach.wav")
 	music.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	music.stream.loop_end = music.stream.get_length()*music.stream.mix_rate
-	cfg.load("user://profilo.cfg")
+	cfg.load(PROFILE_PATH)
 	best = cfg.get_value("game","record",0)
 	vol = cfg.get_value("game","music",6)
 	fx = cfg.get_value("game","fx",8)
@@ -321,7 +332,7 @@ func _ready():
 		get_tree().create_timer(.85).timeout.connect(finish)
 	if testing:
 		if "--realtime" not in OS.get_cmdline_user_args(): Engine.max_fps = 0
-		for i in 4:
+		for i in LEVELS.size():
 			if "--level"+str(i) in OS.get_cmdline_user_args(): difficulty=i
 		for test in ["blade","gun","noguard","nodash"]:
 			if "--"+test in OS.get_cmdline_user_args(): experiment=test
@@ -332,13 +343,18 @@ func _ready():
 			if "--mission"+str(i) in OS.get_cmdline_user_args(): route=i
 		new_game(route)
 
+func level_record(level):
+	return cfg.get_value("records",LEVELS[level],0)
+
 func save():
 	if lab or (testing and not audit): return
 	fluid.store_in(cfg)
 	best = maxi(best,score)
+	if run_level>=0 and not training and score>level_record(run_level):
+		cfg.set_value("records",LEVELS[run_level],score)
 	for k in {"record":best,"music":vol,"fx":fx,"full":full}:
 		cfg.set_value("game",k,{"record":best,"music":vol,"fx":fx,"full":full}[k])
-	cfg.save("user://collaudo_ir.cfg" if audit else "user://profilo.cfg")
+	cfg.save("user://collaudo_ir.cfg" if audit else PROFILE_PATH)
 
 func _notification(what):
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and not testing and controls:
@@ -454,7 +470,9 @@ func options():
 		"home": return ["INIZIA","COMANDI","IMPOSTAZIONI","TUTORIAL","ALLENAMENTO","ESCI"]
 		"pause": return ["RIPRENDI","COMANDI","IMPOSTAZIONI","BESTIARIO","TECNICHE","TORNA AL MENU"]
 		"settings": return ["MUSICA       < %02d >"%vol,"EFFETTI      < %02d >"%fx,"SCHERMO   "+("INTERO" if full else "FINESTRA"),"SPLATTER","INDIETRO"]
-		"over": return ["RIPRENDI SETTORE","RIPROVA","TORNA AL MENU"]
+		"over":
+			if one_life: return ["RIPROVA","TORNA AL MENU"]
+			return ["RIPRENDI SETTORE","RIPROVA","TORNA AL MENU"]
 		"clear": return ["PROSSIMA MISSIONE"]
 		"win": return ["TORNA AL MENU"]
 	return ["INDIETRO"]
@@ -465,7 +483,7 @@ func effects_menu():
 	if pressed.back or (pressed.ok and idx==9):
 		if not testing:
 			fluid.store_in(cfg)
-			cfg.save("user://profilo.cfg")
+			cfg.save(PROFILE_PATH)
 			controls.write()
 		menu("settings")
 		idx=3
@@ -556,14 +574,15 @@ func handle_menu():
 		weapon=idx
 		new_game(route_choice-1)
 		return
+	if mode=="difficulty":
+		difficulty=idx
+		menu("weapon")
+		idx=weapon
+		return
 	match opts[idx]:
 		"INIZIA":
 			menu("route")
 			idx=route_choice
-		"FACILE","NORMALE","DIFFICILE","INCUBO":
-			difficulty=idx
-			menu("weapon")
-			idx=weapon
 		"SPLATTER": menu("splatter")
 		"RIPROVA": new_game(mission)
 		"ALLENAMENTO":
@@ -619,9 +638,10 @@ func new_game(selection=-1):
 	stage=maxi(0,selection)
 	clip=CAPACITY
 	reserve=0
-	stats={}
+	run_level=difficulty
+	stats={"difficulty":LEVELS[run_level]}
 	score=0
-	lives=3
+	lives=1 if difficulty==IMPOSSIBLE else 3
 	start_level()
 
 func spawn(x,y,kind,delay_frames=0):
@@ -768,7 +788,7 @@ func start_level(checkpoint=0,refill=true):
 				y=a[1]
 			if kind==4: y=136
 			spawn(x,y,kind)
-		if i%2==1 and (difficulty<3 or i==3): items.append([Vector2(origin+991,211),4])
+		if i%2==1 and (tier<3 or i==3): items.append([Vector2(origin+991,211),4])
 		if i%3==1: items.append([Vector2(origin+173,211),1])
 	ledge(limit+65,166,120,5)
 	ledge(limit+250,128,100,1)
@@ -787,7 +807,7 @@ func blast(pos,big=false):
 		particles.append([pos+Vector2(randf_range(-9,9),randf_range(-9,9)),Vector2(randf_range(-1,1),randf_range(-1.7,-.2)),randi_range(17,30),RED,1])
 
 func bullet(pos,direction,speed,damage=0,kind=0,source=null):
-	shots.append({"p":pos,"v":direction.normalized()*speed,"damage":damage,"kind":kind,"source":source,"time":0,"radius":Balance.radius(kind,difficulty)})
+	shots.append({"p":pos,"v":direction.normalized()*speed,"damage":damage,"kind":kind,"source":source,"time":0,"radius":Balance.radius(kind,tier)})
 
 func center():
 	return hero-Vector2(0,10 if low else 19)
@@ -796,8 +816,8 @@ func hero_rect():
 	return Rect2(hero-Vector2(9,17 if low else 35),Vector2(18,17 if low else 35))
 
 func hit(heavy_hit=false,source=Vector2.ZERO,damage=1):
-	if cleared or training or death or saw.target!=null or saw_safe: return
-	if dash>11-ROLL[difficulty]:
+	if mode=="over" or cleared or training or death or saw.target!=null or saw_safe: return
+	if dash>11-ROLL[tier]:
 		if dash>=9 and not dash_awarded and not inv:
 			perfect_dodge()
 		return
@@ -820,13 +840,18 @@ func hit(heavy_hit=false,source=Vector2.ZERO,damage=1):
 	lockout=0
 	hp=maxi(0,hp-damage)
 	test_hits+=1
-	inv=[87,63,54,46][difficulty]
+	inv=[87,63,54,46][tier]
 	shake=6
 	sound("hurt")
 	spark(center(),RED,16)
 	if hp>0: return
-	if not lab: lives-=1
 	blast(center(),true)
+	if one_life:
+		lives=0
+		save()
+		menu("over")
+		return
+	if not lab: lives-=1
 	death=37
 	if lives<=0:
 		save()
@@ -873,7 +898,7 @@ func stun(m,frames):
 		m.recover=12
 
 func perfect(m):
-	is_just=guard>PARRY[difficulty]-[5,4,3,3][difficulty]
+	is_just=guard>PARRY[tier]-[5,4,3,3][tier]
 	precision=19 if is_just else 0
 	if is_just:
 		count_event("perfect_guard")
@@ -1148,14 +1173,25 @@ func gun_vector(dir):
 func gun_side():
 	return int(signf(aim.x)) if abs(aim.x)>.04 else face
 
-func give_shell(n,why):
-	if training or experiment=="blade" or reserve>=6: return
-	var qty=mini(6-reserve,n)
-	reserve+=qty
+func collect_ammo():
+	if weapon==1: return give_shell(1,"SCORTA")
+	return give_shell(CAPACITY,"SCORTA",true)
+
+func give_shell(n,why,pickup=false):
+	if training or experiment=="blade": return 0
+	var room=(PUMP_RESERVE if weapon==0 else ARC_RESERVE)-reserve
+	# Only a pump pickup can put the excess into empty magazine slots.
+	var qty=mini(n,room+(CAPACITY-clip if pickup and weapon==0 else 0))
+	if qty<=0: return 0
+	var stored=mini(room,qty)
+	reserve+=stored
+	clip+=qty-stored
+	if loading and clip==CAPACITY: loading=0
 	stats.shells=stats.get("shells",0)+qty
 	reward_timer=58
 	reward=why+" +"+str(qty)
 	sound("take",.55)
+	return qty
 
 func reward_point():
 	if shell_lock or training: return
@@ -1295,7 +1331,7 @@ func move_player():
 	if chain==0:
 		combo=0
 		streak=0
-	if guard==0 and guard_cd==36-PARRY[difficulty]:
+	if guard==0 and guard_cd==36-PARRY[tier]:
 		failed=12
 		sound("click",.55)
 	var dir=axis()
@@ -1351,7 +1387,7 @@ func move_player():
 		dash=11
 		dash_awarded=false
 		dash_dir=face
-		dash_cd=COOLDOWN[difficulty]
+		dash_cd=COOLDOWN[tier]
 		dash_buffer=0
 		loading=0
 		swing=0
@@ -1364,7 +1400,7 @@ func move_player():
 		swing=0
 		loading=0
 		charge=0
-		guard=PARRY[difficulty]
+		guard=PARRY[tier]
 		parry_time=guard
 		failed=0
 		success=0
@@ -1486,9 +1522,8 @@ func move_player():
 				4: hp=mini(hp+2,7)
 				5: charges=mini(2,charges+1)
 				_:
-					if reserve>=6: continue
-					give_shell(1,"SCORTA")
-			sound("take")
+					if not collect_ammo(): continue
+			if item[1] in [4,5]: sound("take")
 			score+=75
 			items.erase(item)
 			spark(item[0],ICE,13)
@@ -1573,7 +1608,7 @@ func lockdown():
 		sector+=1
 		if sector%3==0: charges=mini(charges+1,2)
 		score+=1500
-		if difficulty==0: hp=mini(hp+1,7)
+		if tier==0: hp=mini(hp+1,7)
 		if sector%2==0: give_shell(1,"ARENA")
 		sound("take")
 		return
@@ -1626,7 +1661,7 @@ func choose_slot(m):
 	if m.type==5: k=1 if dx>154 else (3 if dx<100 and grounded else (0 if dx<62 else 2))
 	if m.type==6:
 		k=[0,3,2,3][stage] if m.cycle==0 else (1 if dx<62 else (3 if grounded and m.cycle%2 else (2 if high else 0)))
-	if m.last_move==k or (difficulty>0 and m.type!=6 and last_choice[m.type]==k) or (difficulty>1 and m.cycle%3==2):
+	if m.last_move==k or (tier>0 and m.type!=6 and last_choice[m.type]==k) or (tier>1 and m.cycle%3==2):
 		var alternatives=[]
 		for n in 4:
 			var id=PATTERNS[m.type][n]
@@ -1642,22 +1677,22 @@ func begin_attack(m,slot=-1):
 	last_choice[m.type]=m.slot
 	m.attack=PATTERNS[m.type][m.slot]
 	m.cycle+=1
-	m.wind=WIND[m.attack]+[10,2,-2,-5][difficulty]-stage
+	m.wind=WIND[m.attack]+[10,2,-2,-5][tier]-stage
 	m.total=m.wind
 	m.duration=ACTIVE[m.attack]
 	m.target=center()
-	if difficulty>1 and m.attack in [2,6,8,11,14,15]:
-		m.target.x=clampf(m.target.x+vel.x*(difficulty*4),camera_x+15,camera_x+465)
+	if tier>1 and m.attack in [2,6,8,11,14,15]:
+		m.target.x=clampf(m.target.x+vel.x*(tier*4),camera_x+15,camera_x+465)
 	m.start=m.p
 	m.spent=false
 	m.follow=false
-	schedule=[40,29,21,15][difficulty]
+	schedule=[40,29,21,15][tier]
 	sound("alarm",.36)
 	count_event("ai"+str(m.type)+"."+str(m.slot))
 
 func release(m):
 	m.active=m.duration
-	m.cd=[63,43,30,19][difficulty]-stage*3
+	m.cd=[63,43,30,19][tier]-stage*3
 	if m.type==6: m.cd-=9
 	var pos=m.p-Vector2(0,22)
 	var dir=(m.target-pos).normalized()
@@ -1712,7 +1747,7 @@ func active_attack(m):
 	if live and not m.spent and reach and abs(dist.y)<36 and abs(dist.x)<reach and (id not in [0,3,7] or dist.x*m.dir> -15):
 		m.spent=true
 		if guard and id not in PINK: perfect(m)
-		else: hit(false,m.p,Balance.MELEE[id][difficulty] if id in Balance.MELEE else 1)
+		else: hit(false,m.p,Balance.MELEE[id][tier] if id in Balance.MELEE else 1)
 	if m.active==0:
 		m.recover=32 if id in [1,4,5,7,14] else 16
 		m.tough=0
@@ -1721,6 +1756,7 @@ func update_mobs():
 	schedule=maxi(0,schedule-1)
 	laser_gap=maxi(0,laser_gap-1)
 	update_curtain()
+	if mode=="over": return
 	dispatch_lasers()
 	if death: return
 	var busy=0
@@ -1786,15 +1822,15 @@ func update_mobs():
 			m.walk=true
 			m.p.x=clampf(m.p.x-m.dir*2.7,camera_x+24,camera_x+456)
 			continue
-		if difficulty and not training and not m.evade_cd and m.type in [0,1,2,4] and abs(dx)>74:
+		if tier and not training and not m.evade_cd and m.type in [0,1,2,4] and abs(dx)>74:
 			for shot in shots:
 				var diff=m.p-Vector2(0,20)-shot.p
 				if shot.damage<=0 or diff.length()>96 or diff.dot(shot.v)<0: continue
 				if abs(diff.cross(shot.v.normalized()))>15: continue
 				m.react+=1
-				if m.react>=[8,5,3,2][difficulty]:
+				if m.react>=[8,5,3,2][tier]:
 					m.react=0
-					m.evade_cd=[180,139,112,95][difficulty]
+					m.evade_cd=[180,139,112,95][tier]
 					if m.type==4:
 						m.p.y=maxf(ground_y-152,m.p.y-14)
 						m.evade=7
@@ -1821,8 +1857,8 @@ func update_mobs():
 			if m.flank and abs(dx)<5: m.flank=false
 			if abs(dx)>35 or m.flank:
 				m.walk=true
-				m.p.x+=m.dir*[1.9,2,0,1.08,0,.96,1.65][m.type]*[.85,1,1.1,1.22][difficulty]
-		if schedule or busy>=[1,2,2,2][difficulty] or laser_reserved(): continue
+				m.p.x+=m.dir*[1.9,2,0,1.08,0,.96,1.65][m.type]*[.85,1,1.1,1.22][tier]
+		if schedule or busy>=[1,2,2,2][tier] or laser_reserved(): continue
 		if m.cd<=0 and abs(dx)<[186,230,392,195,332,300,330][m.type]:
 			if (training or (lab and lab_index==11)) and abs(dx)>54: continue
 			if not training and m.type==0 and abs(dx)>48 and m.time<96 and int(m.base.x)%2==0: continue
@@ -1842,7 +1878,8 @@ func update_boss():
 		boss.p.y=119+sin(t*.043)*46
 		boss.p.x-=55+cos(t*.025)*55
 	if stage==2: boss.p.x-=maxf(0,sin(t*.023))*138
-	if abs(hero.x-boss.p.x)<36 and abs(center().y-boss.p.y)<29: hit(false,boss.p,Balance.BOSS_TOUCH[difficulty])
+	if abs(hero.x-boss.p.x)<36 and abs(center().y-boss.p.y)<29: hit(false,boss.p,Balance.BOSS_TOUCH[tier])
+	if mode=="over": return
 	if boss.cd==24:
 		boss.lock=center()
 		sound("alarm",.45)
@@ -1851,7 +1888,7 @@ func update_boss():
 	var dir=(boss.get("lock",center())-origin).normalized()
 	var cycle=boss.cycle
 	boss.cycle+=1
-	boss.cd=[78,65,58][stage]-(12 if phase else 0)+[14,0,-6,-12][difficulty]
+	boss.cd=[78,65,58][stage]-(12 if phase else 0)+[14,0,-6,-12][tier]
 	if cycle%5==3:
 		for i in 4:
 			bullet(Vector2(limit+50+i*119,40),Vector2(.18 if i%2 else -.18,1),3.7,0,9)
@@ -1910,12 +1947,12 @@ func update_shots():
 			elif Balance.contact(hero_rect(),hero_step,s):
 				shots.erase(s)
 				var before=test_hits
-				hit(sniper,s.p-s.v,Balance.injury(s.kind,difficulty))
+				hit(sniper,s.p-s.v,Balance.injury(s.kind,tier))
 				if sniper:
 					salvo_hit=salvo_hit or before!=test_hits
-					salvo_dodge=salvo_dodge or dash>11-ROLL[difficulty]
+					salvo_dodge=salvo_dodge or dash>11-ROLL[tier]
 					spark(center(),RED if before!=test_hits else ICE,7)
-				if death: return
+				if death or mode=="over": return
 			elif outside: shots.erase(s)
 			continue
 		if outside:
@@ -2050,7 +2087,7 @@ func _physics_process(_dt):
 				save()
 		else:
 			move_player()
-			if not cleared:
+			if not cleared and mode=="play":
 				if arena: update_boss()
 				else: update_mobs()
 				if mode=="play": update_shots()
@@ -2186,7 +2223,7 @@ func body_frame():
 		if dash_axis.y<0: action="rise"
 		if dash_axis.y>0: action="plunge"
 		return pose(action,1-dash/11.0)
-	if guard: return pose("guard",1-float(guard)/PARRY[difficulty])
+	if guard: return pose("guard",1-float(guard)/PARRY[tier])
 	if success: return pose("flick" if is_just else "perfect",1-success/(14.0 if is_just else 10.0))
 	if failed: return pose("fail",1-failed/12.0)
 	if charge: return pose("charge")
@@ -2228,7 +2265,7 @@ func player(pos):
 		glow(core,54,ICE if guard or not is_just else GOLD)
 		draw_arc(core,32 if guard else 56-success*2,0,TAU,9,ICE if guard else GOLD,2)
 		if success and is_just: draw_arc(core,21+success*1.6,0,TAU,6,GOLD,2)
-		if guard: draw_arc(core,29,-PI/2,-PI/2+TAU*guard/PARRY[difficulty],21,Color.WHITE,2)
+		if guard: draw_arc(core,29,-PI/2,-PI/2+TAU*guard/PARRY[tier],21,Color.WHITE,2)
 	if impact_ring:
 		draw_arc(pos,95-impact_ring*6,PI,TAU,24,GOLD,3)
 	if dash:
@@ -2406,10 +2443,12 @@ func hud():
 		label(notice_text,240,225,GOLD,1,true)
 	panel(6,5,163,32)
 	draw_texture_rect_region(tex.legion,Rect2(10,8,31,25),Rect2(47,128*9+37,31,25))
-	panel(5,34,164,14,INK)
-	label("CARICA" if loading else "RIS. %d"%reserve,47,36,ICE if reserve else GOLD)
-	label(LEVELS[difficulty],99,36,GOLD)
-	label("x%d"%lives,16,36,GOLD)
+	panel(5,34,204 if difficulty==IMPOSSIBLE else 174,14,INK)
+	label("CARICA" if loading else "RIS. %d"%reserve,61 if one_life else 47,36,ICE if reserve else GOLD)
+	label(LEVELS[difficulty],118 if one_life else 104,36,GOLD)
+	if lab: label("SALA",13,36,ICE)
+	elif one_life: label("EXTRA 0",8,36,RED)
+	else: label("x%d"%lives,16,36,GOLD)
 	for i in 7:
 		panel(48+i*16,10,15,9,ICE if hp>i else Color("503449"))
 	for i in CAPACITY:
@@ -2422,7 +2461,9 @@ func hud():
 		label(RANKS[rank],381,44,GOLD if rank>=4 else ICE)
 		draw_line(Vector2(405,49),Vector2(465,49),Color("504662"),4)
 		draw_line(Vector2(405,49),Vector2(405+2*(flair-rank*30),49),GOLD,4)
-		if reward_timer: label(reward,387,62,GOLD)
+		if reward_timer:
+			panel(374,60,100,15,INK)
+			label(reward,387,62,GOLD)
 	label(("R" if weapon else "P")+" N%d"%charges,131,22,ICE if weapon else GOLD)
 	panel(344,5,130,32)
 	label("SCORE  %08d"%score,357,9,GOLD)
@@ -2466,7 +2507,7 @@ func hud():
 		label(hints[training],240,249,GOLD,1,true)
 	else:
 		label("SCATTO",14,249,ICE if not dash_cd else Color.GRAY)
-		draw_line(Vector2(60,254),Vector2(60+56*(1-float(dash_cd)/COOLDOWN[difficulty]),254),ICE,4)
+		draw_line(Vector2(60,254),Vector2(60+56*(1-float(dash_cd)/COOLDOWN[tier]),254),ICE,4)
 		label("PARRY",132,249,ICE if not guard_cd else Color.GRAY)
 		draw_line(Vector2(174,254),Vector2(174+56*(1-guard_cd/36.0),254),ICE,4)
 		label("RIPOSTA" if counter else ("SCARTO!" if dodge_window else (Moves.DATA[style][0] if swing else ("CARICA %d%%"%mini(100,int(charge*100/29)) if charge else ("JET PRONTO" if hops else "JET --")))),245,249,GOLD)
@@ -2513,8 +2554,9 @@ func brief():
 	else:
 		label(options_route(),240,71,GOLD,1,true)
 		if step==2:
-			choices(150,90,180)
-			label(["PIU TEMPO PER REAGIRE","RITMO SERRATO E ATTACCHI COORDINATI","MENO PAUSE E PIU AGGUATI","PARRY DI 7 FRAME E DANNI CRITICI"][idx],240,189,ICE,1,true)
+			choices(150,85,180)
+			label(["PIU TEMPO PER REAGIRE","RITMO SERRATO E ATTACCHI COORDINATI","MENO PAUSE E PIU AGGUATI","PARRY DI 7 FRAME E DANNI CRITICI","COME INCUBO. ALLA PRIMA MORTE LA PARTITA FINISCE."][idx],240,193,RED if idx==IMPOSSIBLE else ICE,1,true)
+			label("RECORD  %08d"%level_record(idx),240,207,GOLD,1,true)
 		else:
 			choices(66,111,160)
 			var tint=ICE if idx else GOLD
@@ -2524,6 +2566,7 @@ func brief():
 			draw_set_transform(Vector2.ZERO)
 			label(("PRECISIONE   /   PARALISI" if idx else "IMPATTO   /   DISTANZA BREVE"),240,169,tint,1,true)
 			label(("1 COLPO   0.87 S   BOSS IMMUNI ALLA PARALISI" if idx else "9 PALLINI   0.48 S   RESPINTA DA VICINO"),240,188,Color.WHITE,1,true)
+			if not idx: label("SCORTA +%d   /   RISERVA MAX %d"%[CAPACITY,PUMP_RESERVE],240,204,GOLD,1,true)
 	label(accept_hint()+("  INIZIA" if step==3 else "  AVANTI")+"       "+back_hint()+"  INDIETRO",240,224,GOLD,1,true)
 
 func options_route():
@@ -2573,7 +2616,8 @@ func _draw():
 					var v=pos+Vector2(0,dy*.54)
 					draw_line(pos,v,Color("94142d"),1)
 					draw_circle(v,2,RED)
-		panel(292,245,177,19,INK)
+		panel(292,227,177,37,INK)
+		label("DEVELOP  1.1.0-D1",380,232,ICE,1,true)
 		label("RECORD  %08d"%best,324,250,GOLD)
 		choices(27,126,166)
 		label(accept_hint()+"   CONFERMA",29,255,Color("abbad0"))
@@ -2616,9 +2660,9 @@ func _draw():
 	var title={"pause":"PAUSA","settings":"IMPOSTAZIONI","over":"GAME OVER","win":"VITTORIA","clear":"MISSIONE COMPIUTA"}[mode]
 	label(title,240,59,GOLD,2,true)
 	if mode in ["win","over","clear"]:
-		label({"win":(NAMES[stage] if mission>=0 else "LA GUGLIA E' LIBERA"),"clear":NAMES[stage],"over":"SEGNALE PERDUTO"}[mode],240,92,ICE,1,true)
+		label({"win":(NAMES[stage] if mission>=0 else "LA GUGLIA E' LIBERA"),"clear":NAMES[stage],"over":("VITA ESAURITA" if one_life else "SEGNALE PERDUTO")}[mode],240,92,ICE,1,true)
 		label("PUNTI  %08d"%score,240,111,Color.WHITE,1,true)
-		label("RECORD %08d"%best,240,126,GOLD,1,true)
+		label(LEVELS[difficulty]+"  /  RECORD %08d"%level_record(difficulty),240,126,GOLD,1,true)
 		choices(147,150,186)
 	else:
 		choices(147,85,186)
@@ -2634,6 +2678,10 @@ func pilot():
 		if sector and camera_y<0: count_event("vertical_ticks")
 	stick=Vector2.ZERO
 	for k in keys: keys[k]=false
+	if mode=="over" and one_life:
+		print("END over ",LEVELS[difficulty]," stage=",stage," lives=",lives," hp=",hp," hits=",test_hits," frames=",tests)
+		finish(0 if not lives and not hp and not failures else 1)
+		return
 	if mode in ["clear","over"]: keys.ok=tests%2==1
 	if mode=="play":
 		keys.fire=false
@@ -2877,6 +2925,7 @@ func checks():
 	selection_checks()
 	interaction_checks()
 	diagnostics.checks(self)
+	diagnostics.develop_checks(self)
 	print("FAILED=",failures)
 	finish(failures)
 
@@ -3602,7 +3651,7 @@ func scout_step(m,_busy):
 		m.walk=true
 		m.p.x=clampf(m.p.x-m.dir*1.28,m.base.x-34,m.base.x+34)
 		return
-	m.wind=[57,47,40,34][difficulty]+(6 if m.type==9 else 0)
+	m.wind=[57,47,40,34][tier]+(6 if m.type==9 else 0)
 	if m.type==8 and m.cycle%3: m.wind=21
 	m.total=m.wind
 
@@ -3643,7 +3692,7 @@ func dispatch_lasers():
 		if volley.size()>1: count_event("synchronized")
 		sound("bolt",1.3)
 		volley.clear()
-		laser_gap=COOLDOWN[difficulty]+[19,13,9,6][difficulty]-mini(4,wave)
+		laser_gap=COOLDOWN[tier]+[19,13,9,6][tier]-mini(4,wave)
 		return
 	if laser_gap or curtain or death or hurt: return
 	var candidates=[]
@@ -3655,7 +3704,7 @@ func dispatch_lasers():
 	for s in shots:
 		if s.damage==0: return
 	# Allow the slowest current commitment to resolve before the hit.
-	var lead=Balance.LOCK[difficulty]
+	var lead=Balance.LOCK[tier]
 	if dash_cd>lead-5 or lockout>lead-5: return
 	if candidates.size()>1 and (beat%2==0 or wave>=3 and beat%3==0):
 		volley=candidates
@@ -3758,10 +3807,10 @@ func update_curtain():
 	curtain-=1
 	if curtain<=66 and curtain>0:
 		if curtain>20 and hero.y>193:
-			hit(true,Vector2.ZERO,Balance.WALL[difficulty])
+			hit(true,Vector2.ZERO,Balance.WALL[tier])
 		if not curtain_spent and abs(hero.x-camera_x-wall_x())<=12:
 			curtain_spent=true
-			hit(true,Vector2.ZERO,Balance.WALL[difficulty])
+			hit(true,Vector2.ZERO,Balance.WALL[tier])
 	if not curtain: delay=36
 
 func draw_curtain():
@@ -3882,13 +3931,13 @@ func selection_checks():
 	nav_tap(JOY_BUTTON_B)
 	verify(mode=="home","cancel without starting")
 	for route in 5:
-		for level in 4:
+		for level in LEVELS.size():
 			for gun in 2:
 				menu("home")
 				nav_tap(JOY_BUTTON_A)
 				for i in posmod(route-idx,5): nav_tap(JOY_BUTTON_DPAD_DOWN)
 				nav_tap(JOY_BUTTON_A)
-				for i in posmod(level-idx,4): nav_tap(JOY_BUTTON_DPAD_DOWN)
+				for i in posmod(level-idx,LEVELS.size()): nav_tap(JOY_BUTTON_DPAD_DOWN)
 				nav_tap(JOY_BUTTON_A)
 				if idx!=gun: nav_tap(JOY_BUTTON_DPAD_DOWN)
 				clip=0
@@ -3898,6 +3947,8 @@ func selection_checks():
 				aim=Vector2.RIGHT
 				shoot()
 				verify(shots.size()==(1 if gun else 9),"loadout shot")
+	difficulty=NIGHTMARE
+	new_game(TOWER)
 	for i in Spire.ROUTES.size():
 		sector=i
 		menu("over")
@@ -4512,7 +4563,7 @@ func room_menu():
 	if dx:
 		if idx==1: lab_index=posmod(lab_index+dx,LAB_CHOICES.size())
 		if idx==2: lab_aggro=not lab_aggro
-		if idx==3: difficulty=posmod(difficulty+dx,4)
+		if idx==3: difficulty=posmod(difficulty+dx,LEVELS.size())
 		if idx==4: lab_data=not lab_data
 		if idx==10: lab_soft=not lab_soft
 		if idx==9: weapon=1-weapon
@@ -4567,7 +4618,7 @@ func room_debug(cam):
 		draw_line(line[0]-cam,line[1]-cam,Color(1,.95,.1,.48) if cutting() else Color(.6,.7,.85,.25),12)
 	panel(4,65,215,55,Color("101228db"))
 	label("POSE %04d   ATT %02d"%[body_frame(),age if swing else 0],11,68,GOLD)
-	label("PARRY %02d / CD %02d   INV %02d"%[guard,guard_cd,maxi(inv,maxi(0,dash-11+ROLL[difficulty]))],11,81)
+	label("PARRY %02d / CD %02d   INV %02d"%[guard,guard_cd,maxi(inv,maxi(0,dash-11+ROLL[tier]))],11,81)
 	label("SCATTO %02d   ARMA %02d"%[dash_cd,cd],11,94)
 	label("ATTIVO "+("SI" if cutting() else "NO")+"  BUFFER %02d"%guard_buffer,11,107,ICE)
 	panel(260,65,216,55,Color("101228db"))
@@ -4609,7 +4660,7 @@ func room_checks():
 	nav_tap(JOY_BUTTON_DPAD_DOWN)
 	var before=difficulty
 	nav_tap(JOY_BUTTON_DPAD_RIGHT)
-	verify(difficulty==(before+1)%4,"change room difficulty")
+	verify(difficulty==(before+1)%LEVELS.size(),"change room difficulty")
 	nav_tap(JOY_BUTTON_DPAD_DOWN)
 	nav_tap(JOY_BUTTON_A)
 	verify(lab_data,"toggle room diagnostics")
@@ -4634,7 +4685,7 @@ func room_checks():
 		var action=i
 		sandbox_case()
 		pressed.guard=true
-		step_hero(1 if action%2==0 else PARRY[difficulty])
+		step_hero(1 if action%2==0 else PARRY[tier])
 		spawn(210,228,0)
 		perfect(mobs[0])
 		verify(is_just==(action%2==0) and mobs[0].stun==(58 if is_just else 32),"precision tier "+str(action))

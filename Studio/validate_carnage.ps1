@@ -19,7 +19,11 @@ function Wait-CarnageCase($test) {
     $problem=Select-String -LiteralPath $test.Log -Pattern 'ERROR:|^FAIL |^WARNING:|^END |^FAILED=|^BENCHMARK|^REEL |^STRESS |^VERIFY |^CARNAGE ' | Select-Object -First 9
     Write-Output "$($test.Name) exit=$($test.Process.ExitCode) $($problem.Line -join ' ')"
     $ok=$test.Process.ExitCode -eq 0 -and !($problem.Line -match 'ERROR:|^FAIL |^WARNING:|^FAILED=[1-9]')
-    if ($test.Flags.Contains('--collaudo') -and !$test.Flags.Contains('--realtime') -and !($problem.Line -match '^END win')) { $ok=$false }
+    if ($test.Flags.Contains('--collaudo') -and !$test.Flags.Contains('--realtime')) {
+        $end = if ($test.Flags.Contains('--level4')) { '^END (win|over IMPOSSIBILE stage=\d+ lives=0 hp=0 )' } else { '^END win' }
+        if (!($problem.Line -match $end)) { $ok=$false }
+    }
+    if ($test.Flags.Contains('--audit') -and !($problem.Line -match '^FAILED=0$')) { $ok=$false }
     $logs.Add([PSCustomObject]@{Case=$test.Name;Exit=$test.Process.ExitCode;Passed=$ok})
 }
 $fast='--headless --fixed-fps 60 --quit-after 60000 -- --collaudo'
@@ -50,7 +54,7 @@ try {
         $mode='campaigns'
         $pending=[System.Collections.Generic.Queue[object]]::new()
         foreach ($extra in '','--nosaw') {
-            foreach ($level in 0,1,2,3) {
+            foreach ($level in 0,1,2,3,4) {
                 foreach ($gun in 'pump','arc') {
                     $name="$gun-$level" + $(if($extra){'-nosaw'}else{''})
                     $flags="$fast --level$level $extra" + $(if($gun -eq 'arc'){' --arc'}else{''})

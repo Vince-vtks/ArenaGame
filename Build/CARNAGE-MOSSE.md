@@ -1,4 +1,4 @@
-# Iron Rebellion · Carnage Edition 1.0 · Le 30 tecniche
+# Iron Rebellion · Carnage Develop 1.1.0-D1 · Le 30 tecniche
 
 **L** indica il leggero (mouse sinistro, X su Xbox, Quadrato su PlayStation). **P** indica il pesante (mouse destro, Y, Triangolo). Premi L per attaccare. Rilascia P per colpire. Le direzioni corrispondono a WASD o allo stick sinistro, anche quando il fucile punta altrove.
 
@@ -86,6 +86,9 @@ Le mosse di risposta al parry hanno priorità. Per esercitarti sugli altri perco
 | Normale | 11 | 183 ms | 4 | 7 | 46 |
 | Difficile | 9 | 150 ms | 3 | 6 | 49 |
 | Incubo | 7 | 117 ms | 3 | 5 | 52 |
+| Impossibile | 7 | 117 ms | 3 | 5 | 52 |
+
+**Impossibile** usa gli stessi parametri di Incubo. Hai una sola vita per tutta la partita. Puoi recuperare salute, ma la morte conclude il tentativo e disabilita la ripresa dal settore.
 
 I valori senza unità sono in fotogrammi. La pressione del parry si conserva per 8 fotogrammi. Dopo un errore passano 36 fotogrammi dalla pressione valida prima del tentativo successivo. Il movimento di recupero dello scudo dura 12 fotogrammi e non protegge. La riuscita azzera il recupero. Il parry normale apre una riposta per 29 fotogrammi, il perfetto per 38. Lo stordimento ordinario passa da 32 a 58 fotogrammi. Il primo colpo di una doppia artigliata può lasciare attivo il secondo.
 
@@ -105,10 +108,10 @@ Per attraversare più pedane premi su o giù insieme alla schivata. Lo scatto pu
 
 ## Armi e risorse
 
-Entrambe le armi partono con sei colpi e nessuna riserva. Puoi trasportare sei colpi aggiuntivi. Con R, B o Cerchio inserisci un colpo ogni 18 fotogrammi. Attaccare o schivare interrompe la ricarica. I rifornimenti, i finali variati, le azioni tecniche e alcuni settori completati premiano con munizioni.
+Entrambe le armi partono con sei colpi e nessuna riserva. Con R, B o Cerchio inserisci un colpo ogni 18 fotogrammi. Attaccare o schivare interrompe la ricarica. I rifornimenti, i finali variati, le azioni tecniche e alcuni settori completati premiano con munizioni.
 
-- **Fucile a pompa** · Nove pallini, almeno 29 fotogrammi tra due colpi. Cerca il fianco scoperto dei corazzati e spara da vicino. A lunga distanza il danno cala rapidamente.
-- **Revolver** · Proiettile singolo, almeno 52 fotogrammi tra due colpi. Avvicinati mentre il bersaglio è attraversato da scariche azzurre. La paralisi dura da 24 a 76 fotogrammi. Un colpo aggiuntivo non la rinnova. Dopo il recupero il bersaglio resiste alla paralisi per 104 fotogrammi. Il Reggente recupera rapidamente, i boss sono immuni e i cecchini già agganciati conservano lo sparo.
+- **Fucile a pompa** · Ogni scorta a terra aggiunge fino a sei cartucce. Prima riempie la riserva (12), poi gli spazi liberi del caricatore (6). A 18 totali la scorta resta disponibile. I premi di combattimento danno ancora una cartuccia alla volta. Nove pallini, almeno 29 fotogrammi tra due colpi. Cerca il fianco scoperto dei corazzati e spara da vicino. A lunga distanza il danno cala rapidamente.
+- **Revolver** · Ogni scorta aggiunge un colpo fino a sei di riserva. Proiettile singolo, almeno 52 fotogrammi tra due colpi. Avvicinati mentre il bersaglio è attraversato da scariche azzurre. La paralisi dura da 24 a 76 fotogrammi. Un colpo aggiuntivo non la rinnova. Dopo il recupero il bersaglio resiste alla paralisi per 104 fotogrammi. Il Reggente recupera rapidamente, i boss sono immuni e i cecchini già agganciati conservano lo sparo.
 
 Il grado di stile premia varietà, colpi in volo, parry, schivate perfette, cambi d'arma e uccisioni ravvicinate nel tempo. La ripetizione fra le ultime sei azioni riduce il premio e può costare stile. Dopo circa un secondo e mezzo di inattività lo stile cala. Subire danni interrompe la progressione della ricompensa tecnica.
 

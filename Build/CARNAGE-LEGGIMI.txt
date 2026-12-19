@@ -1,4 +1,4 @@
-IRON REBELLION   /   CARNAGE EDITION 1.0   /   WINDOWS x64
+IRON REBELLION   /   CARNAGE DEVELOP 1.1.0-D1   /   WINDOWS x64
 
 Questa edizione contiene violenza grafica in pixel art. Per ridurre
 gli effetti apri IMPOSTAZIONI > SPLATTER prima di iniziare. I profili
@@ -7,7 +7,9 @@ sono Disattivato, Moderato, Brutale e Carnage. Il profilo iniziale
 
 AVVIO
 Estrai l'intera cartella Build. Apri IronRebellion-Carnage.exe e tieni accanto
-IronRebellion-Carnage.pck della stessa versione. Non servono installazione,
+IronRebellion-Carnage.pck della stessa versione. Per evitare scambi
+con la stabile, estrai lo ZIP in una cartella separata. Il menu mostra
+DEVELOP 1.1.0-D1. Non servono installazione,
 connessione, browser o terminale. È richiesta una GPU con OpenGL 3.3.
 
 PRIMI PASSI
@@ -23,6 +25,14 @@ e Guglia Volta. Le missioni singole finiscono con una vittoria locale.
 Nella Guglia respingi due ondate per piano. Quando compare SALI puoi
 superare la linea azzurra. Sfrutta i ripiani laterali, il doppio salto
 e lo scatto verso l'alto. Ogni nuovo piano diventa una base sicura.
+
+IMPOSSIBILE
+Dopo Incubo trovi la stessa sfida con una sola vita. EXTRA 0 indica
+che non hai vite di riserva. Puoi curarti normalmente. La prima morte
+chiude la partita. RIPROVA ricomincia la campagna o la missione singola
+dall’inizio, anche nella Guglia. La sala di allenamento resta libera.
+Il menu mostra il record della difficoltà selezionata. Il record nella
+schermata iniziale è il migliore fra tutte le difficoltà.
 
 COMANDI PREDEFINITI
 
@@ -68,8 +78,9 @@ la vibrazione. Le impostazioni iniziali sono 24%, 26% e 65%.
 Per ripristinare usa RIPRISTINA PREDEFINITI e poi INDIETRO. F10 nella
 pagina Comandi ripristina le assegnazioni e le regolazioni predefinite.
 Le preferenze restano sul PC in
-%APPDATA%\Godot\app_userdata\Iron Rebellion Carnage Edition\comandi-carnage.cfg
-Record, audio e schermo usano profilo.cfg nella stessa cartella.
+%APPDATA%\Godot\app_userdata\Iron Rebellion Carnage Edition\comandi-carnage-develop.cfg
+Record e impostazioni usano profilo-carnage-develop.cfg nella stessa
+cartella. I file della Carnage Edition stabile restano separati.
 
 MOTOSEGA
 Avvicinati e premi V oppure la croce direzionale sinistra. Parti con tre
@@ -120,7 +131,10 @@ Sei colpi caricati, zero di riserva all'inizio. Ricaricando trasferisci
 un colpo ogni 18 fotogrammi. La ricarica è interrompibile. Entrambe
 le armi aprono Trazione su un colpo a segno.
 Raccogli cartucce, cure (+) e impulsi (N). Spezza i nuclei con la lama.
-Dopo il Game Over puoi ripartire dal settore con tre vite e zero punti.
+Con il pompa ogni scorta dà fino a 6 cartucce. Arrivi a 12 di riserva,
+poi l’eccedenza va nel caricatore fino a 18 totali. Se hai già 18 colpi,
+la scorta resta a terra. La Revolver riceve un colpo fino a 6 di riserva.
+Tranne in IMPOSSIBILE puoi riprendere il settore con tre vite e zero punti.
 
 ALLENAMENTO
 Usa sinistra e destra per scegliere un bersaglio o un gruppo, cambiare

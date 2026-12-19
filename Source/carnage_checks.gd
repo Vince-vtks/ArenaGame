@@ -7,7 +7,7 @@ func checks(g):
 	g.sandbox_case()
 	var s=g.saw
 	var fx=g.fluid
-	g.verify("Carnage" in ProjectSettings.get_setting("application/config/name") and g.controls.path=="user://comandi-carnage.cfg","separate profile namespace")
+	g.verify("Carnage" in ProjectSettings.get_setting("application/config/name") and g.controls.path=="user://comandi-carnage-develop.cfg" and g.PROFILE_PATH=="user://profilo-carnage-develop.cfg","separate profile namespace")
 	g.verify(g.controls.kb.saw==KEY_V and g.controls.pad.saw==JOY_BUTTON_DPAD_LEFT,"saw defaults")
 	for device in [true,false]:
 		var binding=g.controls.pad if device else g.controls.kb
@@ -40,7 +40,7 @@ func checks(g):
 		g.spawn(232,228,j)
 		g.kill_mob(g.mobs[0],100)
 		g.verify(fx.bits.size()==11,"blast breakup "+str(j))
-	for level in 4:
+	for level in g.LEVELS.size():
 		for gun in 2:
 			for j in 10:
 				g.sandbox_case()
@@ -399,6 +399,7 @@ func gauge_checks(g):
 	g.sandbox_case()
 
 func gallery(g):
+	await develop_gallery(g)
 	await gauge_checks(g)
 	g.sandbox_case()
 	g.menu("home")
@@ -547,3 +548,148 @@ func stress(g):
 	fx.clear()
 	g.verify(not fx.drops and not fx.glass and not fx.stains and not fx.bits,"stress cleanup")
 	g.finish(g.failures)
+
+# Capture the actual generated stages and attack properties of both modes.
+func combat_profile(g,level):
+	g.difficulty=level
+	var profile=[g.tier,g.PARRY[g.tier],g.ROLL[g.tier],g.COOLDOWN[g.tier]]
+	for stage in g.NAMES.size():
+		g.new_game(stage)
+		profile.append([g.mobs.duplicate(true),g.items.duplicate(true),g.platforms.duplicate()])
+	g.new_game()
+	g.sandbox_case()
+	g.vel.x=3
+	for kind in 10:
+		g.spawn(255,228,kind)
+		var m=g.mobs.back()
+		if kind>=7:
+			m.cd=0
+			g.scout_step(m,0)
+			profile.append([kind,m.hp,m.wind,m.target])
+			continue
+		for slot in g.PATTERNS[kind].size():
+			g.shots.clear()
+			g.begin_attack(m,slot)
+			g.release(m)
+			profile.append([kind,m.hp,m.attack,m.wind,m.duration,m.target,m.cd,g.schedule])
+			for shot in g.shots: profile.append([shot.p,shot.v,shot.radius,shot.kind])
+	for kind in g.Balance.RADII:
+		g.sandbox_case()
+		g.bullet(Vector2(5,210),Vector2.RIGHT,430,0,kind)
+		profile.append(g.shots[0].radius)
+		g.update_shots()
+		profile.append([g.hp,g.inv])
+	return profile
+
+func develop_checks(g):
+	g.lab=false
+	g.weapon=0
+	g.menu("difficulty")
+	g.verify(g.options().slice(3)==["INCUBO","IMPOSSIBILE"],"fifth difficulty after nightmare")
+	var reference=combat_profile(g,g.NIGHTMARE)
+	g.verify(reference==combat_profile(g,g.IMPOSSIBLE),"identical spawns, loot, attacks, mitigation and ballistics")
+	g.new_game()
+	g.verify(g.lives==1 and g.stats.difficulty=="IMPOSSIBILE","no extra life on start")
+	g.inv=0
+	g.hit(false,Vector2.ZERO,3)
+	g.verify(g.hp==4 and g.lives==1 and g.mode=="play","normal damage before death")
+	g.items=[[g.center(),4]]
+	g.step_hero()
+	g.verify(g.hp==6 and g.lives==1,"healing never adds lives")
+	for stage in range(1,4):
+		g.menu("clear")
+		g.nav_tap(JOY_BUTTON_A)
+		g.verify(g.stage==stage and g.lives==1 and g.hp==7,"no lives on transition "+str(stage))
+	g.sector=4
+	g.score=g.level_record(g.IMPOSSIBLE)+12345
+	var previous=g.level_record(g.NIGHTMARE)
+	g.inv=0
+	g.hit(true,Vector2.ZERO,7)
+	g.verify(g.mode=="over" and not g.lives and not g.hp and not g.death,"first death ends run immediately")
+	g.verify(g.options()==["RIPROVA","TORNA AL MENU"],"checkpoint recovery forbidden")
+	var saved=ConfigFile.new()
+	g.verify(saved.load("user://collaudo_ir.cfg")==OK and saved.get_value("records","IMPOSSIBILE",0)==g.score and g.level_record(g.NIGHTMARE)==previous,"independent saved record")
+	g.nav_tap(JOY_BUTTON_A)
+	g.verify(g.mode=="play" and g.stage==0 and g.sector==0 and g.lives==1 and g.score==0,"retry starts a fresh campaign")
+	g.new_game(g.TOWER)
+	g.inv=0
+	g.hp=1
+	g.bullet(g.center()-Vector2(12,0),Vector2.RIGHT,24,0,g.Balance.SNIPER)
+	g.update_shots()
+	g.verify(g.mode=="over" and g.hp==0 and g.lives==0,"fatal sniper round")
+	g.nav_tap(JOY_BUTTON_A)
+	g.verify(g.stage==g.TOWER and not g.sector and g.lives==1,"single mission restarts at first floor")
+	for level in g.IMPOSSIBLE:
+		g.difficulty=level
+		g.new_game()
+		g.inv=0
+		g.hit(false,Vector2.ZERO,7)
+		g.verify(g.death and g.hp==7 and g.lives==2,"ordinary respawn "+str(level))
+		g.menu("over")
+		g.verify(g.options()[0]=="RIPRENDI SETTORE","ordinary continue "+str(level))
+	g.difficulty=1
+	g.new_game()
+	ammo_checks(g)
+
+func ammo_checks(g):
+	for gun in 2:
+		g.weapon=gun
+		var limit=6 if gun else 12
+		for loaded in range(g.CAPACITY+1):
+			for spare in range(limit+1):
+				g.sandbox_case()
+				g.clip=loaded
+				g.reserve=spare
+				g.items=[[g.center(),1]]
+				var points=g.score
+				var received=g.stats.get("shells",0)
+				var amount=mini(1,6-spare) if gun else mini(g.CAPACITY,g.CAPACITY+12-loaded-spare)
+				g.step_hero()
+				var correct=g.reserve==mini(limit,spare+amount) and g.clip+g.reserve==loaded+spare+amount
+				correct=correct and g.items.size()==int(amount==0) and g.score==points+(75 if amount else 0)
+				correct=correct and g.stats.get("shells",0)==received+amount and (not amount or g.reward=="SCORTA +"+str(amount))
+				g.verify(correct,"pickup gun=%d clip=%d spare=%d"%[gun,loaded,spare])
+	g.weapon=0
+	g.sandbox_case()
+	g.clip=0
+	g.reserve=12
+	g.pressed.reload=true
+	g.step_hero()
+	g.step_hero(18)
+	g.verify(g.clip==1 and g.reserve==11 and g.loading,"manual loading unchanged at new cap")
+	g.items=[[g.center(),1],[g.center(),1]]
+	g.step_hero()
+	g.verify(g.clip==6 and g.reserve==12 and not g.loading and g.items.size()==1,"full reload stops and duplicate remains")
+	g.step_hero(22)
+	g.verify(g.items.size()==1 and g.clip==6 and g.reserve==12,"no repeated collection at cap")
+	g.shoot()
+	g.step_hero()
+	g.verify(g.items.is_empty() and g.clip==6 and g.reserve==12 and g.reward=="SCORTA +1","retained pickup fills last slot")
+	g.sandbox_case()
+	g.give_shell(1,"ARENA")
+	g.verify(g.clip==6 and g.reserve==1,"ordinary combat reward stays one")
+
+func develop_gallery(g):
+	g.menu("difficulty")
+	g.idx=g.IMPOSSIBLE
+	await g.snapshot("impossibile")
+	g.menu("weapon")
+	await g.snapshot("pompa")
+	g.difficulty=g.IMPOSSIBLE
+	g.weapon=0
+	g.new_game()
+	g.sandbox_case()
+	g.items=[[g.center(),1],[g.center(),1]]
+	g.step_hero()
+	g.dash_cd=21
+	await g.snapshot("scorta")
+	g.hit(true,Vector2.ZERO,7)
+	await g.snapshot("sconfitta")
+	g.lab=true
+	g.room_setup()
+	g.lab_data=true
+	await g.snapshot("diagnostica")
+	g.lab_data=false
+	g.lab=false
+	g.difficulty=1
+	g.new_game()
