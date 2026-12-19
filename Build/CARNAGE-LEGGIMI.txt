@@ -1,0 +1,141 @@
+IRON REBELLION   /   CARNAGE EDITION 1.0   /   WINDOWS x64
+
+Questa edizione contiene violenza grafica in pixel art. Per ridurre
+gli effetti apri IMPOSTAZIONI > SPLATTER prima di iniziare. I profili
+sono Disattivato, Moderato, Brutale e Carnage. Il profilo iniziale
+è Carnage. Anche disattivando gli effetti restano le creature organiche.
+
+AVVIO
+Estrai l'intera cartella Build. Apri IronRebellion-Carnage.exe e tieni accanto
+IronRebellion-Carnage.pck della stessa versione. Non servono installazione,
+connessione, browser o terminale. È richiesta una GPU con OpenGL 3.3.
+
+PRIMI PASSI
+Scegli TUTORIAL per imparare salto, discesa, scatto e parry. Per provare
+i combattimenti senza avanzare nella storia scegli ALLENAMENTO. In pausa
+trovi le 30 TECNICHE animate e il BESTIARIO. Scegli INIZIA per selezionare
+Campagna oppure una delle quattro missioni. Conferma la difficoltà e poi
+l'arma. Solo la conferma dell'arma avvia la partita. Puoi tornare indietro
+con Esc, B o Cerchio. In Allenamento puoi cambiare arma dalla sala.
+
+In Campagna attraversi Porto di Ruggine, Passo Boreale, Cittadella Zero
+e Guglia Volta. Le missioni singole finiscono con una vittoria locale.
+Nella Guglia respingi due ondate per piano. Quando compare SALI puoi
+superare la linea azzurra. Sfrutta i ripiani laterali, il doppio salto
+e lo scatto verso l'alto. Ogni nuovo piano diventa una base sicura.
+
+COMANDI PREDEFINITI
+
+Azione                 Tastiera e mouse      Xbox              PlayStation
+Movimento e lama       WASD                  Stick sinistro    Stick sinistro
+Salto e doppio salto   Spazio                A                 Croce
+Discesa da pedana      S + Spazio            Giù + A           Giù + Croce
+Accovacciamento        Ctrl                  LT                L2
+Corsa                  F                     Premi LS          L3
+Schivata               Maiusc                RB                R1
+Parry                  Q                     LB                L1
+Lama leggera           Mouse sinistro        X                 Quadrato
+Lama pesante           Mouse destro          Y                 Triangolo
+Sparo                  E                     RT                R2
+Ricarica               R                     B                 Cerchio
+Mira indipendente      Alt + mouse           Stick destro      Stick destro
+Impulso                C                     Premi RS          R3
+Motosega               V                     Croce dir. sx     Croce dir. sx
+Pausa                  Esc                   Start             Options
+Schermo intero         F11                   View              Share
+Ripristina sala        T                     Croce dir. su     Croce dir. su
+Dati sala              G                     Croce dir. giù    Croce dir. giù
+Menu                   Frecce                Croce dir. / LS   Croce dir. / LS
+Conferma               Invio                 A                 Croce
+Indietro               Esc                   B                 Cerchio
+
+Puoi usare i modificatori sinistri. Mantieni premuto il comando corsa.
+Usa W e S per orientare la spada e combinali con A o D per le diagonali.
+Con lo stick destro neutro e Alt rilasciato, l'arma segue le direzioni
+di movimento o il lato verso cui guardi. Per correre a destra sparando a
+sinistra, tieni D, mantieni Alt e punta a sinistra con il mouse. Premi E.
+Sul pad inclina i due stick in versi opposti e premi il grilletto destro.
+Rilascia la mira indipendente per tornare alla mira direzionale.
+
+CONFIGURAZIONE
+In COMANDI cambia pagina con sinistra e destra. Seleziona un'azione con
+su e giù, conferma e premi il nuovo comando sul dispositivo scelto.
+Se il comando è già usato nella stessa categoria, i due vengono scambiati.
+Puoi riassegnare anche le direzioni degli stick e la navigazione dei menu.
+In REGOLAZIONI scegli zona morta sinistra, destra e intensità vibrazione.
+Per cambiare pagina da Regolazioni risali alla prima voce. Zero disattiva
+la vibrazione. Le impostazioni iniziali sono 24%, 26% e 65%.
+Per ripristinare usa RIPRISTINA PREDEFINITI e poi INDIETRO. F10 nella
+pagina Comandi ripristina le assegnazioni e le regolazioni predefinite.
+Le preferenze restano sul PC in
+%APPDATA%\Godot\app_userdata\Iron Rebellion Carnage Edition\comandi-carnage.cfg
+Record, audio e schermo usano profilo.cfg nella stessa cartella.
+
+MOTOSEGA
+Avvicinati e premi V oppure la croce direzionale sinistra. I segmenti
+sotto la salute indicano il carburante. Una striscia dorata sotto il
+bersaglio segnala che è possibile eseguirlo. Prova dopo la paralisi
+della Revolver, un parry o una serie di fendenti. Conserva due unità
+per Bastione, Sisma e Reggente. Il taglio su un bersaglio ancora in
+forze consuma un'unità e crea un'apertura per la lama.
+Nella sala scorri i bersagli dopo MOBILITA per trovare le sei prove
+di esecuzione e i tre bersagli a distanza del pompa. T oppure croce
+direzionale su ripristinano anche le tre unità di carburante.
+
+COMBATTIMENTO
+Il leggero parte alla pressione. Rilascia il pesante per colpire, oppure
+tienilo per almeno 29 fotogrammi per caricarlo. Una tecnica a segno apre
+percorsi diversi in base alla direzione. Vedi CARNAGE-MOSSE.md per i dettagli.
+
+Usa il parry contro il rombo azzurro. Il tempismo migliore produce il
+lampo dorato del parry perfetto. Rilascia e premi di nuovo per la seconda
+artigliata. Una croce rosa segnala un attacco da evitare. Lo scatto
+perfetto produce un lampo viola e apre Scambio. Il pesante dopo una
+schivata attiva Sfondamento. Un attacco interrompe lo scatto, quindi
+aspetta il passaggio del colpo prima di rispondere.
+
+CECCHINI
+Durante l'acquisizione il cerchio rosso si stringe e segue il soldato.
+Quando il reticolo pulsa in oro, un doppio scatto metallico e i bordi
+rossi segnalano che la mira è fissa. Esci dalla traiettoria tratteggiata
+prima dell'arrivo del proiettile. Una schivata perpendicolare alla linea
+è spesso la via più breve. Il parry non respinge questi colpi.
+Il numero dopo x indica quanti tiratori condividono la salva.
+
+PEDANE
+Frecce azzurre     Ascensore. Puoi attaccare e saltare mentre ti sposta.
+Rombi viola        Pedana evanescente. La linea tratteggiata non regge.
+Fulmini gialli     Griglia. Gli archi arancioni rallentano il passo.
+La barra bianca si consuma prima della scomparsa o della scarica.
+Usa su o giù con la schivata per attraversare i ripiani. Il pavimento
+solido ferma la discesa. La corrente non rallenta il salto o lo scatto.
+
+ARMI E RISORSE
+P indica il fucile a pompa. Avvicinati per concentrare nove pallini,
+respingere i bersagli leggeri e interrompere un attacco.
+R indica la Revolver. Colpisci da media distanza. Gli archi azzurri
+segnalano la paralisi. La barra viola sotto il bersaglio indica quanto
+resta di immunità. I boss subiscono il danno e ignorano la paralisi.
+Sei colpi caricati, zero di riserva all'inizio. Ricaricando trasferisci
+un colpo ogni 18 fotogrammi. La ricarica è interrompibile. Entrambe
+le armi aprono Trazione su un colpo a segno.
+Raccogli cartucce, cure (+) e impulsi (N). Spezza i nuclei con la lama.
+Dopo il Game Over puoi ripartire dal settore con tre vite e zero punti.
+
+ALLENAMENTO
+Usa sinistra e destra per scegliere un bersaglio o un gruppo, cambiare
+difficoltà, attivare l'aggressività e mostrare i dati. COMBATTI avvia la
+prova. Il menu di pausa riapre la configurazione della sala. T o la croce
+direzionale su ripristinano l'intero scenario, salute e munizioni incluse.
+G o croce direzionale giù mostrano riquadri di collisione, fase attiva,
+pose, input, combo e tempi in fotogrammi. Le prove non salvano record.
+Per allenare il tempismo comincia da DOPPIO PARRY, poi prova AGO e
+TRIPLA SALVA. Per la Catapulta usa LANCIO AEREO.
+
+CREDITI
+Motore Godot 4.4.1. Illustrazione del menu realizzata con ImageGen.
+Effetti sintetizzati per Iron Rebellion. Musica adattata dal Preludio in
+do maggiore BWV 846 di J.S. Bach, battute iniziali, edizione Franz Kroll,
+Bach-Gesellschaft XIV, Breitkopf und Härtel, 1866.
+Vedi LICENZE-GODOT.txt per le licenze del motore e delle librerie.
+

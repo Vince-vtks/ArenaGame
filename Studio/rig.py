@@ -86,6 +86,9 @@ def pose(state,t,m=-1,variant=0,link=-1):
  twist=round(4*math.sin(a)) if run else 0
  if blade:twist=([-6,-5,-4,0,5,7,6,3,1][t])*(-1 if variant in [2,3] else 1)
  if state in ['guard','flick']:twist=4
+ if state=='saw':
+  lean,bend,spread,twist,lift=saw_stance(t,variant)
+  air=variant==5
  x=40+lean;y=48+bend
  hip=40+round(.52*lean)-twist//3
  # Trailing mantle and free gauntlet lag the shoulder.
@@ -93,7 +96,7 @@ def pose(state,t,m=-1,variant=0,link=-1):
  length=31 if dash or run else 23
  p('702236',x-6,y-2,x-length,y+2+tail,x-length+8,y+5+tail,x-25,y+9+tail,x-7,y+6)
  l(x-8,y,x-length+4,y+3+tail,red,2)
- if not blade and state!='death':
+ if not blade and state not in ['death','saw']:
   hand=(x-19-twist,y+11+twist)
   if state=='jet':hand=(x-20,y-5+t*2)
   if state=='adjust':hand=(x-13,y+8-t)
@@ -173,6 +176,8 @@ def pose(state,t,m=-1,variant=0,link=-1):
   l(*pt(15,-3),*pt(reach-7,-3),S,1)
   for n in range(3):l(*pt(17+n*4,2),*pt(20+n*4,-1),energy)
   l(*pt(10,-9),*pt(10,9),O,3);joint(*pt(5),4,M,S)
+ elif state=='saw':
+  saw_arms(x,y,t,variant)
  elif state=='flick':
   u=x+[10,14,19,23,21,17,14,10][t];v=y-7+t
   limb(x-7,y+7,u,v,8,M,bone)

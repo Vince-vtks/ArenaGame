@@ -91,6 +91,7 @@ static func advance(g):
 	g.shots.clear()
 	g.score+=1500
 	g.give_shell(1,"PIANO")
+	g.saw.gain(g,2)
 	if g.sector==ROUTES.size()-1:
 		g.boss={"p":Vector2(240,g.ground_y-112)}
 		g.cleared=100

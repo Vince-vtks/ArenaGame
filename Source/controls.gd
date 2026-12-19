@@ -4,14 +4,14 @@ extends RefCounted
 const KB={"left":KEY_A,"right":KEY_D,"up":KEY_W,"down":KEY_S,"jump":KEY_SPACE,
 	"dodge":KEY_SHIFT,"duck":KEY_CTRL,"blade":-1,"heavy":-2,"guard":KEY_Q,
 	"fire":KEY_E,"reload":KEY_R,"lock":KEY_ALT,"pause":KEY_ESCAPE,"run":KEY_F,
-	"nova":KEY_C,"full":KEY_F11,"reset":KEY_T,"diag":KEY_G,"menu_up":KEY_UP,"menu_down":KEY_DOWN,"menu_left":KEY_LEFT,"menu_right":KEY_RIGHT,"menu_ok":KEY_ENTER,"menu_back":KEY_ESCAPE}
+	"saw":KEY_V,"nova":KEY_C,"full":KEY_F11,"reset":KEY_T,"diag":KEY_G,"menu_up":KEY_UP,"menu_down":KEY_DOWN,"menu_left":KEY_LEFT,"menu_right":KEY_RIGHT,"menu_ok":KEY_ENTER,"menu_back":KEY_ESCAPE}
 const PAD={"left":-1,"right":-2,"up":-3,"down":-4,"jump":JOY_BUTTON_A,
 	"dodge":JOY_BUTTON_RIGHT_SHOULDER,"duck":-10,"blade":JOY_BUTTON_X,
 	"heavy":JOY_BUTTON_Y,"guard":JOY_BUTTON_LEFT_SHOULDER,"fire":-12,
 	"reload":JOY_BUTTON_B,"pause":JOY_BUTTON_START,"run":JOY_BUTTON_LEFT_STICK,
-	"nova":JOY_BUTTON_RIGHT_STICK,"full":JOY_BUTTON_BACK,"reset":JOY_BUTTON_DPAD_UP,
+	"saw":JOY_BUTTON_DPAD_LEFT,"nova":JOY_BUTTON_RIGHT_STICK,"full":JOY_BUTTON_BACK,"reset":JOY_BUTTON_DPAD_UP,
 	"diag":JOY_BUTTON_DPAD_DOWN,"axl":-5,"axr":-6,"ayu":-7,"ayd":-8,"menu_up":11,"menu_down":12,"menu_left":13,"menu_right":14,"menu_ok":0,"menu_back":1}
-const NAMES={"left":"SINISTRA","right":"DESTRA","up":"SU","down":"GIU","jump":"SALTO","dodge":"SCHIVATA","duck":"ACCOVACCIATI","blade":"LEGGERO","heavy":"PESANTE","guard":"PARRY","fire":"SPARO","reload":"RICARICA","lock":"MIRA MOUSE","pause":"PAUSA","run":"CORSA","nova":"IMPULSO","full":"SCHERMO","reset":"RIPRISTINO SALA","diag":"DATI SALA","axl":"MIRA SINISTRA","axr":"MIRA DESTRA","ayu":"MIRA SU","ayd":"MIRA GIU","menu_up":"MENU SU","menu_down":"MENU GIU","menu_left":"MENU SX","menu_right":"MENU DX","menu_ok":"CONFERMA","menu_back":"INDIETRO"}
+const NAMES={"left":"SINISTRA","right":"DESTRA","up":"SU","down":"GIU","jump":"SALTO","dodge":"SCHIVATA","duck":"ACCOVACCIATI","blade":"LEGGERO","heavy":"PESANTE","guard":"PARRY","fire":"SPARO","reload":"RICARICA","lock":"MIRA MOUSE","pause":"PAUSA","run":"CORSA","saw":"MOTOSEGA","nova":"IMPULSO","full":"SCHERMO","reset":"RIPRISTINO SALA","diag":"DATI SALA","axl":"MIRA SINISTRA","axr":"MIRA DESTRA","ayu":"MIRA SU","ayd":"MIRA GIU","menu_up":"MENU SU","menu_down":"MENU GIU","menu_left":"MENU SX","menu_right":"MENU DX","menu_ok":"CONFERMA","menu_back":"INDIETRO"}
 const XB=["A","B","X","Y","VIEW","GUIDE","START","LS","RS","LB","RB","PAD SU","PAD GIU","PAD SX","PAD DX"]
 const PS=["CROCE","CERCHIO","QUADRATO","TRIANGOLO","SHARE","PS","OPTIONS","L3","R3","L1","R1","PAD SU","PAD GIU","PAD SX","PAD DX"]
 var kb=KB.duplicate()
@@ -29,7 +29,7 @@ var pad_page=false
 var blocked=false
 var last_binding=""
 var target=Vector2.ZERO
-var path="user://comandi5.cfg"
+var path="user://comandi-carnage.cfg"
 var virtual=false
 
 func defaults():
@@ -176,7 +176,7 @@ func poll(playing):
 	return result
 
 func vibration(pattern):
-	var profile={"light":[.32,.08,.048],"heavy":[.68,.78,.105],"damage":[.85,1.0,.19],"fire":[.1,.94,.13],"guard":[.92,.17,.08],"perfect":[1.0,.63,.142],"dash":[.35,.2,.04]}[pattern]
+	var profile={"saw":[.88,.75,.32],"light":[.32,.08,.048],"heavy":[.68,.78,.105],"damage":[.85,1.0,.19],"fire":[.1,.94,.13],"guard":[.92,.17,.08],"perfect":[1.0,.63,.142],"dash":[.35,.2,.04]}[pattern]
 	if not virtual and device>=0 and gamepad and strength:
 		Input.start_joy_vibration(device,profile[0]*strength*.01,profile[1]*strength*.01,profile[2])
 	return profile

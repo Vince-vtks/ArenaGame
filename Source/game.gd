@@ -143,7 +143,21 @@ var age=0
 var connected=false
 var streak=0
 var lockout=0
-var fallen=[]
+var diagnostics=preload("res://carnage_checks.gd").new()
+var fluid=preload("res://blood.gd").new()
+var saw=preload("res://chainsaw.gd").new()
+var lab_soft=false
+var saw_safe=0
+var notice_time=0
+var notice_text=""
+var without_saw=false
+var cue_alt={}
+var foley_gate={}
+var burning=0
+var last_fuel=-200
+var execution_log={}
+const SOUNDS=["start","idle","rev","grind","brake","steel","wet","slice","rip","land","burst","lens","prime"]
+
 var schedule=0
 var impact_ring=0
 var fire_link=0
@@ -237,20 +251,25 @@ func _ready():
 	capture = "--foto" in OS.get_cmdline_user_args()
 	virtual_pad="--pad" in OS.get_cmdline_user_args()
 	controls.virtual=testing
-	if not testing and "--gallery" not in OS.get_cmdline_user_args() and "--reel" not in OS.get_cmdline_user_args():
+	if not testing and "--carnage-gallery" not in OS.get_cmdline_user_args() and "--stress" not in OS.get_cmdline_user_args() and "--gallery" not in OS.get_cmdline_user_args() and "--reel" not in OS.get_cmdline_user_args():
 		controls.restore()
 		Input.joy_connection_changed.connect(pad_connection)
 		var present=Input.get_connected_joypads()
 		if present:
 			controls.select(present[0],Input.get_joy_name(present[0]))
 			print("PAD ",Input.get_joy_name(present[0]))
-	for n in ["font","logo","bastion","icon","legion","duel","kinetic","cylinder","reactor","glow"]:
+	for n in ["masthead","brood","wounds","saw","lens","spill","remains","aberrations","font","logo","bastion","icon","legion","duel","kinetic","cylinder","reactor","glow"]:
 		tex[n] = load("res://art/"+n+".png")
 	for i in 3:
 		for n in ["sky","far","mid","deck","boss","props"]:
 			tex[n+str(i)] = load("res://art/"+n+str(i)+".png")
+	if DisplayServer.get_name()!="headless": fluid.prime(tex)
 	for n in ["arc","bore","latch","shot","nova","boom","hurt","jump","take","click","bolt","hit","dash","guard","jet","clang","alarm","slice","smash"]:
 		clips[n] = load("res://art/"+n+".wav")
+	for s in SOUNDS:
+		for i in 2:
+			var key="ce_"+s+str(i)
+			clips[key]=load("res://art/"+key+".wav")
 	for i in 55: clips["fx"+str(i)]=load("res://art/fx%d.wav"%i)
 	for i in 16:
 		var snd = AudioStreamPlayer.new()
@@ -265,9 +284,21 @@ func _ready():
 	vol = cfg.get_value("game","music",6)
 	fx = cfg.get_value("game","fx",8)
 	full = cfg.get_value("game","full",false)
+	fluid.restore(cfg)
+	without_saw="--nosaw" in OS.get_cmdline_user_args()
 	apply_options()
-	if (not testing or capture) and "--reel" not in OS.get_cmdline_user_args() and "--gallery" not in OS.get_cmdline_user_args(): music.play()
+	if (not testing or capture) and "--carnage-gallery" not in OS.get_cmdline_user_args() and "--stress" not in OS.get_cmdline_user_args() and "--reel" not in OS.get_cmdline_user_args() and "--gallery" not in OS.get_cmdline_user_args(): music.play()
 	start_ms = Time.get_ticks_msec()
+	if "--carnage-gallery" in OS.get_cmdline_user_args() or "--stress" in OS.get_cmdline_user_args():
+		audit=true
+		testing=true
+		controls.virtual=true
+		read_input()
+		if "--stress" in OS.get_cmdline_user_args(): diagnostics.stress(self)
+		else:
+			Engine.max_fps=0
+			diagnostics.gallery(self)
+		return
 	if audit:
 		checks()
 		return
@@ -303,6 +334,7 @@ func _ready():
 
 func save():
 	if lab or (testing and not audit): return
+	fluid.store_in(cfg)
 	best = maxi(best,score)
 	for k in {"record":best,"music":vol,"fx":fx,"full":full}:
 		cfg.set_value("game",k,{"record":best,"music":vol,"fx":fx,"full":full}[k])
@@ -329,6 +361,24 @@ func sound(n,level=1.0):
 	snd.pitch_scale = randf_range(.93,1.08)
 	snd.volume_db = linear_to_db(.06*fx*level)
 	snd.play()
+
+func foley(n,level=.7):
+	if testing and not capture: return
+	if n in ["land","wet","slice","burst","rip"]:
+		if fluid.frames-foley_gate.get(n,-20)<4: return
+		foley_gate[n]=fluid.frames
+	var take=1-cue_alt.get(n,0)
+	cue_alt[n]=take
+	sound("ce_"+n+str(take),level)
+
+func callout(message):
+	notice_text=message
+	notice_time=46
+
+func notice(message,id,bonus):
+	if training: return
+	style_gain(id,bonus)
+	callout(message)
 
 func pad_connection(id,connected):
 	if connected:
@@ -385,7 +435,7 @@ func menu(m):
 		controls.clear()
 	mode=m
 	idx=0
-	music.stream_paused = m in ["pause","labmenu","moves","guide"] or (m in ["settings","help"] and previous in ["labmenu","pause"])
+	music.stream_paused = m in ["pause","labmenu","moves","guide"] or (m in ["settings","help","splatter"] and previous in ["labmenu","pause"])
 
 const LOADOUT=["FUCILE A POMPA","REVOLVER"]
 const ROUTE_TEXT=[
@@ -403,13 +453,60 @@ func options():
 		"weapon": return LOADOUT
 		"home": return ["INIZIA","COMANDI","IMPOSTAZIONI","TUTORIAL","ALLENAMENTO","ESCI"]
 		"pause": return ["RIPRENDI","COMANDI","IMPOSTAZIONI","BESTIARIO","TECNICHE","TORNA AL MENU"]
-		"settings": return ["MUSICA       < %02d >"%vol,"EFFETTI      < %02d >"%fx,"SCHERMO   "+("INTERO" if full else "FINESTRA"),"INDIETRO"]
+		"settings": return ["MUSICA       < %02d >"%vol,"EFFETTI      < %02d >"%fx,"SCHERMO   "+("INTERO" if full else "FINESTRA"),"SPLATTER","INDIETRO"]
 		"over": return ["RIPRENDI SETTORE","RIPROVA","TORNA AL MENU"]
 		"clear": return ["PROSSIMA MISSIONE"]
 		"win": return ["TORNA AL MENU"]
 	return ["INDIETRO"]
 
+func effects_menu():
+	var dx=int(pressed.right)-int(pressed.left)
+	idx=posmod(idx+int(pressed.down)-int(pressed.up),10)
+	if pressed.back or (pressed.ok and idx==9):
+		if not testing:
+			fluid.store_in(cfg)
+			cfg.save("user://profilo.cfg")
+			controls.write()
+		menu("settings")
+		idx=3
+		return
+	if pressed.ok: dx=1
+	if not dx: return
+	if idx==0: fluid.preset(posmod((fluid.profile if fluid.profile<4 else 3)+dx,4))
+	elif idx in range(1,8):
+		var key=idx-1
+		if key in [1,6]: fluid.option[key]=1-fluid.option[key]
+		else:
+			var new_value=fluid.option[key]+5*dx
+			fluid.option[key]=clampi(new_value,0,100)
+		fluid.profile=4
+		if idx in [1,2,4,5,7]: fluid.clear()
+	elif idx==8:
+		controls.strength=clampi(controls.strength+5*dx,0,100)
+		controls.vibration("saw")
+	sound("click")
+
+func effects_ui():
+	panel(53,10,374,249)
+	label("SPLATTER",240,21,RED,2,true)
+	var names=["PROFILO","SANGUE","SCHIZZI SULLO SCHERMO","OPACITA SCHIZZI","PERSISTENZA","PARTICELLE","SCOSSA TELECAMERA","SMEMBRAMENTI","VIBRAZIONE PAD","INDIETRO"]
+	for i in names.size():
+		var y=49+i*18
+		var text=""
+		if i==0: text=fluid.PRESETS[fluid.profile] if fluid.profile<4 else "PERSONALE"
+		elif i==8: text=str(controls.strength)+"%"
+		elif i<8:
+			var val=fluid.option[i-1]
+			text=("SI" if val else "NO") if i in [2,7] else str(val)+"%"
+		if i==idx: panel(72,y,337,16,GOLD)
+		label(names[i],81,y+3,INK if idx==i else Color.WHITE)
+		if text: label("< "+text+" >",340,y+3,INK if idx==i else ICE,1,true)
+	label("SX/DX CAMBIA    "+back_hint()+" SALVA E TORNA",240,236,GOLD,1,true)
+
 func handle_menu():
+	if mode=="splatter":
+		effects_menu()
+		return
 	if mode=="labmenu":
 		room_menu()
 		return
@@ -417,7 +514,7 @@ func handle_menu():
 		bindings_menu()
 		return
 	if mode in ["guide","moves"]:
-		idx=posmod(idx+int(pressed.right or pressed.down)-int(pressed.left or pressed.up),10 if mode=="guide" else Moves.DATA.size())
+		idx=posmod(idx+int(pressed.right or pressed.down)-int(pressed.left or pressed.up),10 if mode=="guide" else Moves.DATA.size()+1)
 		if pressed.back or pressed.ok or pressed.pause: menu("pause")
 		return
 	var opts = options()
@@ -467,6 +564,7 @@ func handle_menu():
 			difficulty=idx
 			menu("weapon")
 			idx=weapon
+		"SPLATTER": menu("splatter")
 		"RIPROVA": new_game(mission)
 		"ALLENAMENTO":
 			lab=true
@@ -568,7 +666,12 @@ func reset_skills():
 	flair=0
 	for k in ["laser_gap","curtain","arena_intro","fire_buffer","reward_chain","reward_timer","dodge_window","dodge_glow","shell_lock"]:
 		set(k,0)
-	fallen.clear()
+	fluid.clear()
+	saw.reset(true)
+	if lab: saw.fuel=3
+	saw_safe=0
+	notice_time=0
+	last_fuel=-200
 	air_budget=3
 	for k in ["loading","recoil","charge","heavy_queue","hurt","death","land","accel","brake","failed","success","air_chain","age","streak","lockout","schedule","impact_ring","fire_link","guard_buffer","dash_buffer","carry"]:
 		set(k,0)
@@ -694,7 +797,7 @@ func hero_rect():
 	return Rect2(hero-Vector2(9,17 if low else 35),Vector2(18,17 if low else 35))
 
 func hit(heavy_hit=false,source=Vector2.ZERO,damage=1):
-	if cleared or training or death: return
+	if cleared or training or death or saw.target!=null or saw_safe: return
 	if dash>11-ROLL[difficulty]:
 		if dash>=9 and not dash_awarded and not inv:
 			perfect_dodge()
@@ -734,18 +837,28 @@ func hit(heavy_hit=false,source=Vector2.ZERO,damage=1):
 		charges=maxi(1,charges)
 		shots.clear()
 
-func kill_mob(m,damage):
+func kill_mob(m,damage,source="blast",dir=Vector2.UP,at=Vector2.ZERO,near=true,cut=-1):
 	if m.hp<=0 or m.wait>0: return
 	if training and training<7: return
 	m.hp-=damage
 	m.hit=5
+	if source!="pump" or m.hp<=0 or m.get("wet_serial",-1)!=blast_id:
+		if source=="pump": m.wet_serial=blast_id
+		fluid.impact(self,m,damage,source,dir,at,near,cut)
+	if m.hp<=0 and source=="blade" and not training:
+		var skilled=style in [3,11,12,16,20,21,23,24,25,27,28] or air_chain>=2
+		if tick-last_fuel>18 and style_recent.count(style)==1:
+			saw.gain(self,2 if skilled else 1)
+			last_fuel=tick
 	if m.hp<=0:
 		if not training:
 			if tick-last_kill<105: style_gain(44,8)
 			last_kill=tick
 		score+=100*(m.type+1) if not training else 0
-		blast(m.p-Vector2(0,19),m.type==6)
-		fallen.append([m.p,m.type,m.dir,24])
+		if m.type==6 or source=="blast": blast(m.p-Vector2(0,19),m.type==6)
+		else:
+			spark(foe_box(m).get_center(),GOLD if m.type in [3,5] else RED,8)
+			if not fluid.option[6]: count_event("intact")
 		mobs.erase(m)
 	else:
 		sound("hit",.45)
@@ -767,7 +880,11 @@ func stun(m,frames):
 func perfect(m):
 	is_just=guard>PARRY[difficulty]-[5,4,3,3][difficulty]
 	precision=19 if is_just else 0
-	if is_just: count_event("perfect_guard")
+	if is_just:
+		count_event("perfect_guard")
+		if tick-last_fuel>40:
+			saw.gain(self,1)
+			last_fuel=tick
 	controls.vibration("perfect" if is_just else "guard")
 	guard=0
 	guard_cd=0
@@ -964,7 +1081,10 @@ func connect_blade(m):
 		air_budget+=1
 		air_rebate=true
 	connected=true
-	kill_mob(m,damage)
+	var flight_dir=Vector2(strike_dir,-.32)
+	if style in [6,9,14,17,19,27]: flight_dir=Vector2(.42*strike_dir,-1)
+	if style in [10,15,16,18,23,25]: flight_dir=Vector2(.33*strike_dir,.82)
+	kill_mob(m,damage,"blade",flight_dir.normalized())
 	if m.hp<=0:
 		count_event("blade_kill")
 		if style in [3,11,12,16,20,21,23,25,27] or (air_chain>=2 and not grounded):
@@ -1013,6 +1133,7 @@ func blade_contact(slam=false):
 func hurt_boss(damage):
 	if cleared: return
 	boss.hp-=damage
+	fluid.spray(boss.p,Vector2.LEFT,mini(24,ceili(damage*2.7)),3.6)
 	boss.hit=4
 	if boss.hp<=0:
 		cleared=145
@@ -1052,6 +1173,7 @@ func reward_point():
 
 func style_gain(id,amount):
 	if training: return
+	var old_rank=int(flair/30)
 	var repeats=style_recent.count(id)
 	if repeats>=2:
 		flair=maxf(0,flair-6)
@@ -1061,6 +1183,9 @@ func style_gain(id,amount):
 		if id<28 and tick-last_blade<55 and repeats==0: bonus*=1.15
 		flair=clampf(flair+amount*bonus*(.27 if repeats else 1.0),0,210)
 		if repeats==0: score+=5*int(flair/30)
+	if id<29 and old_rank<int(flair/30) and int(flair/30)>=4 and tick-last_fuel>120:
+		saw.gain(self,1)
+		last_fuel=tick
 	style_recent.append(id)
 	if style_recent.size()>6: style_recent.pop_front()
 	last_hit_tick=tick
@@ -1123,7 +1248,7 @@ func arc_hit(m,s):
 		stun(m,m.stun)
 		m.evade=0
 		count_event("shock")
-	kill_mob(m,s.damage*(.4 if front else 1.0))
+	kill_mob(m,s.damage*(.4 if front else 1.0),"arc",s.v.normalized(),s.p,false)
 	if m.hp<=0: count_event("arc_kill")
 
 func shotgun_hit(m,s):
@@ -1147,7 +1272,7 @@ func shotgun_hit(m,s):
 		hurt_boss(power)
 	else:
 		if m.type==3 and m.dir*s.v.x<0 and not m.stun: power*=.22
-		kill_mob(m,power)
+		kill_mob(m,power,"pump",s.v.normalized(),s.p,s.time<=5)
 		if m.hp<=0: count_event("shot_kill")
 
 func move_player():
@@ -1370,6 +1495,7 @@ func move_player():
 				_:
 					if reserve>=6: continue
 					give_shell(1,"SCORTA")
+					saw.gain(self,1)
 			sound("take")
 			score+=75
 			items.erase(item)
@@ -1415,7 +1541,7 @@ func move_player():
 		for m in mobs.duplicate():
 			if m.p.x<camera_x+480 and not m.wait:
 				stun(m,25)
-				kill_mob(m,2)
+				kill_mob(m,2,"blast",(m.p-hero).normalized())
 		if arena: hurt_boss(5)
 
 func lesson():
@@ -1455,6 +1581,7 @@ func lockdown():
 		if sector%3==0: charges=mini(charges+1,2)
 		score+=1500
 		if difficulty==0: hp=mini(hp+1,7)
+		saw.gain(self,2)
 		if sector%2==0: give_shell(1,"ARENA")
 		sound("take")
 		return
@@ -1642,7 +1769,7 @@ func update_mobs():
 			m.stun-=1
 			if not m.stun: m.tough=24
 			continue
-		if lab and (not lab_aggro or lab_index in [0,12]):
+		if lab and (not lab_aggro or lab_index in [0,12] or lab_index>=17):
 			if m.stun: m.stun-=1
 			continue
 		if m.type>=7:
@@ -1826,7 +1953,7 @@ func update_shots():
 					sound("clang",.24)
 				elif m.stun or (m.type==3 and s.v.x*m.dir>0) or (m.recover and m.type in [1,4,5]):
 					damage*=1.6
-				kill_mob(m,damage)
+				kill_mob(m,damage,"return",s.v.normalized(),s.p,false)
 				break
 
 func holding_impact():
@@ -1841,6 +1968,43 @@ func holding_impact():
 	pending.clear()
 	return false
 
+func age_particles():
+	for a in particles.duplicate():
+		a[0]+=a[1]
+		if not a[4]: a[1].y+=.12
+		a[2]-=1
+		if a[2]<=0: particles.erase(a)
+
+func run_saw():
+	age_particles()
+	shake=maxi(0,shake-1)
+	saw.stage(self)
+	fluid.step(self)
+
+func boss_collapse():
+	if cleared in [136,111,83,60]:
+		var place=boss.p+Vector2([-24,0,24][stage],-13)
+		fluid.spray(place,Vector2.from_angle(cleared*.6),65,7,2.4)
+		foley("rip")
+		if fluid.option[6]:
+			var k=[136,111,83,60].find(cleared)
+			for i in range(k*2,k*2+2):
+				var v=Vector2.from_angle(i*PI*.25-PI)*5+Vector2(0,-3)
+				if stage==0: v.y-=2
+				elif stage==1: v=v.rotated(.6)
+				else: v.x*=1.44
+				fluid.split(boss.p+v*4,240+stage*8+i,v,1,.1*(i%3-1))
+	if cleared==54:
+		fluid.spray(boss.p,Vector2.UP,175,9,PI)
+		fluid.splash(self,Vector2.LEFT,true)
+		foley("burst",1.3)
+		shake=10
+		notice("CARNEFICE",80,18)
+
+func boss_frame():
+	if cleared: return 8+int(cleared<=111)+int(cleared<=83)+int(cleared<=60)
+	return (4 if boss.hp<boss.max*.5 else 0)+int(tick/8)%4
+
 func _physics_process(_dt):
 	if quitting or audit: return
 	clock+=1
@@ -1848,7 +2012,7 @@ func _physics_process(_dt):
 	if lab and mode=="play":
 		if pressed.reset: room_setup()
 		if pressed.diag: lab_data=not lab_data
-		if not mobs and not warning and not flight and not curtain:
+		if not mobs and not warning and not flight and not curtain and not saw.target:
 			lab_respawn+=1
 			if lab_respawn>52: room_targets()
 	if pressed.full:
@@ -1860,28 +2024,32 @@ func _physics_process(_dt):
 	elif pressed.pause and not cleared:
 		menu("pause")
 	else:
+		if saw.target!=null:
+			run_saw()
+			queue_redraw()
+			return
 		if holding_impact():
 			queue_redraw()
 			return
+		if not death and not cleared and saw.try_start(self):
+			run_saw()
+			queue_redraw()
+			return
 		tick+=1
+		saw_safe=maxi(0,saw_safe-1)
+		notice_time=maxi(0,notice_time-1)
 		if tick-last_hit_tick>87: flair=maxf(0,flair-.23)
 		if tick-last_hit_tick>180: style_recent.clear()
 		shake=maxi(0,shake-1)
 		flash=maxi(0,flash-1)
 		banner=maxi(0,banner-1)
-		for a in particles.duplicate():
-			a[0]+=a[1]
-			if not a[4]: a[1].y+=.12
-			a[2]-=1
-			if a[2]<=0: particles.erase(a)
-		for a in fallen.duplicate():
-			a[3]-=1
-			if a[3]<=0: fallen.erase(a)
+		age_particles()
 		if death:
 			death-=1
 			if not death and lives<=0: menu("over")
 		elif cleared:
 			cleared-=1
+			if arena: boss_collapse()
 			if cleared%15==1: blast(boss.p+Vector2(randi_range(-40,40),randi_range(-30,30)),true)
 			if not cleared:
 				menu("win" if mission>=0 or stage==TOWER else "clear")
@@ -1892,6 +2060,10 @@ func _physics_process(_dt):
 				if arena: update_boss()
 				else: update_mobs()
 				if mode=="play": update_shots()
+		if fluid.grime and tick%13==0 and not charge and not dash and not guard:
+			var point=blade_line(blade_frame())[1] if swing else hero+Vector2(face*25,-14)
+			fluid.spray(point,Vector2.DOWN,1,.6)
+		fluid.step(self)
 	queue_redraw()
 
 func label(s,x,y,color=Color.WHITE,scale_px=1,centered=false):
@@ -1909,11 +2081,18 @@ func panel(x,y,w,h,c=Color("101228ed")):
 
 func sprite(pos,dir,f,mod=Color.WHITE):
 	draw_set_transform(pos.round(),0,Vector2(dir,1))
-	var atlas=tex.cylinder if f>=4000 else tex.kinetic if f>=3000 else (tex.duel if f>=1000 else tex.legion)
-	if f>=4000: f-=4000
+	var id=f
+	var beast=(f>=384 and f<860) or (f>=2008 and f<2152)
+	var atlas=tex.brood if beast else tex.wounds if f>=6000 else tex.saw if f>=5000 else tex.cylinder if f>=4000 else tex.kinetic if f>=3000 else (tex.duel if f>=1000 else tex.legion)
+	if beast: f=f-384 if f<860 else f-2008+476
+	elif f>=6000: f-=6000
+	elif f>=5000: f-=5000
+	elif f>=4000: f-=4000
 	elif f>=3000: f-=3000
 	elif f>=1000: f-=1000
 	draw_texture_rect_region(atlas,Rect2(-64,-84,128,128),Rect2(f%24*128,int(f/24)*128,128,128),mod)
+	if not beast and id<6000 and mode=="play" and fluid.grime:
+		fluid.armor(self,atlas,id,Vector2(f%24*128,int(f/24)*128),fluid.grime)
 	draw_set_transform(Vector2.ZERO)
 
 func mark(pos,unsafe):
@@ -1947,6 +2126,7 @@ func enemy(m,cam):
 		label("!",pos.x-3,pos.y-25)
 		return
 	if m.shock:
+		pos.x+=1 if tick%4<2 else -1
 		var hub=pos-Vector2(0,22)
 		glow(hub,36,ICE)
 		for side in [-1,1]:
@@ -2108,8 +2288,9 @@ func scenery(cam):
 
 func world():
 	var cam=Vector2(round(camera_x),round(camera_y))
-	if shake>0: cam+=Vector2(randi_range(-2,2),randi_range(-2,2))
+	if shake>0 and fluid.option[5]: cam+=Vector2(randi_range(-2,2),randi_range(-2,2))*fluid.option[5]*.01
 	scenery(cam)
+	fluid.paint_ground(self,cam)
 	for a in items:
 		var pos=a[0]-cam+Vector2(0,round(sin(tick*.09+a[0].x)*3))
 		if pos.x< -20 or pos.x>500: continue
@@ -2132,14 +2313,25 @@ func world():
 		draw_dashed_line(Vector2(0,213),Vector2(480,213),VIOLET,2,6)
 		mark(Vector2(23 if int(hazard/184)%2 else 457,213),true)
 	draw_curtain()
-	for corpse in fallen:
-		var frame=384+corpse[1]*68+60+int((24-corpse[3])/3)
-		if corpse[1]>=7: frame=2008+(corpse[1]-7)*48+42+int((24-corpse[3])/4)
-		sprite(corpse[0]-cam,corpse[2],frame,Color(1,1,1,minf(1,corpse[3]/10.0)))
-	for m in mobs: enemy(m,cam)
+	for m in mobs:
+		if m!=saw.target:
+			enemy(m,cam)
+			if not m.wait and not m.locked and not saw.target and saw.fuel>=saw.cost(m) and saw.vulnerable(self,m) and not saw.cooldown and m.p.distance_to(hero)<65:
+				var p=m.p-cam+Vector2(0,6)
+				draw_line(p-Vector2(12,0),p+Vector2(12,0),INK,6)
+				for k in range(-9,12,5): draw_line(p+Vector2(k,-2),p+Vector2(k-2,2),GOLD,3)
+	if saw.target and saw.target.hp>0:
+		var phase=clampi(int((saw.progress()-.2)*10),0,5)
+		var frame=6000+saw.target.type*36+saw.variant*6+phase
+		if not fluid.option[6]: frame=384+saw.target.type*68+52+phase%4 if saw.target.type<7 else 2008+(saw.target.type-7)*48+36+phase
+		if saw.lethal and saw.progress()>.6 and fluid.option[6]:
+			fluid.cut_open(self,saw.victim-cam,saw.target.type,saw.variant,-saw.facing,(saw.progress()-.6)/.15)
+		else: sprite(saw.victim-cam,-saw.facing,frame)
 	if arena:
 		var pos=boss.p-cam
-		draw_texture(tex["boss"+str(stage)],pos-Vector2(64,48),Color(2.4,1.8,1.8) if boss.hit>0 else Color.WHITE)
+		if not cleared or cleared>54:
+			var collapse=Vector2(0,maxi(0,145-cleared)*.105) if cleared else Vector2.ZERO
+			draw_texture_rect_region(tex.aberrations,Rect2(pos-Vector2(64,64)+collapse,Vector2(128,128)),Rect2(boss_frame()*128,stage*128,128,128),Color(2.4,1.8,1.8) if boss.hit>0 and not cleared else Color.WHITE)
 		glow(pos,47 if boss.cd<18 else 24,ICE if stage==1 else GOLD)
 		draw_arc(pos,29,tick*.046,tick*.046+1.6,14,GOLD,2)
 		draw_arc(pos,29,PI+tick*.046,PI+tick*.046+1.6,14,GOLD,2)
@@ -2161,7 +2353,11 @@ func world():
 					mark(Vector2(pos.x,217),true)
 				if boss.has("lock") and (stage!=2 or ground_wave):
 					draw_dashed_line(pos,boss.lock-cam,GOLD,1,6)
-	if hero.y-cam.y>=114: player(hero-cam)
+	if saw.target:
+		var f=saw.variant*24+saw.key()
+		sprite(saw.hand-cam,saw.facing,5000+f)
+		if audit or capture: execution_log[f]=execution_log.get(f,0)+1
+	elif hero.y-cam.y>=114: player(hero-cam)
 	for s in shots:
 		var pos=s.p-cam
 		if s.damage:
@@ -2201,13 +2397,26 @@ func world():
 				draw_circle(pos,r*.17,Color.WHITE)
 			else: draw_circle(pos,12-r*.35,Color(.23,.19,.29,r*.052))
 		else: draw_line(pos,pos-a[1],a[3],2)
+	fluid.paint_air(self,cam)
+	fluid.lens(self)
 	if flash: draw_rect(Rect2(0,0,480,270),Color(.7,1,1,flash*.05))
 	hud()
-	if hero.y-cam.y<114: player(hero-cam)
+	if not saw.target and hero.y-cam.y<114: player(hero-cam)
 	laser_overlay(cam)
 	if lab: room_debug(cam)
 
 func hud():
+	panel(7,49,121,15,INK)
+	label(controls.hint("saw").left(6),12,52,GOLD if not saw.cooldown else Color.GRAY)
+	for i in 3:
+		var c=RED if saw.fuel>i else Color("503449")
+		if saw.fuel==i and saw.points: c=Color("973849")
+		draw_line(Vector2(62+i*18,56),Vector2(74+i*18,56),c,7)
+		draw_line(Vector2(64+i*18,54),Vector2(72+i*18,54),GOLD if saw.fuel>i else INK,1)
+	if saw.cooldown: draw_line(Vector2(60,62),Vector2(60+56*saw.cooldown/52.0,62),ICE,2)
+	if notice_time and not lab_data:
+		panel(164,222,152,16,INK)
+		label(notice_text,240,225,GOLD,1,true)
 	panel(6,5,163,32)
 	draw_texture_rect_region(tex.legion,Rect2(10,8,31,25),Rect2(47,128*9+37,31,25))
 	panel(5,34,164,14,INK)
@@ -2276,7 +2485,7 @@ func hud():
 		label("RIPOSTA" if counter else ("SCARTO!" if dodge_window else (Moves.DATA[style][0] if swing else ("CARICA %d%%"%mini(100,int(charge*100/29)) if charge else ("JET PRONTO" if hops else "JET --")))),245,249,GOLD)
 		label("BOSS" if arena else ("PIANO" if stage==TOWER else "ZONA")+" %02d/%02d"%[mini(sector+1,STOPS[stage].size()),STOPS[stage].size()],378,249)
 
-	if cleared:
+	if cleared and (stage==TOWER or cleared<=54):
 		panel(83,102,314,42)
 		label("SETTORE LIBERATO",240,112,GOLD,2,true)
 
@@ -2308,7 +2517,7 @@ func brief():
 				draw_line(pos,pos+Vector2(80,0),ICE if i%2 else VIOLET,1)
 			sprite(Vector2(258,155),1,pose("watch"))
 			sprite(Vector2(385,134),-1,2008+12)
-		elif idx>0: draw_texture(tex["boss"+str(theme)],Vector2(258,80))
+		elif idx>0: draw_texture_rect_region(tex.aberrations,Rect2(258,64,128,128),Rect2(0,theme*128,128,128))
 		else:
 			sprite(Vector2(275,153),1,pose("watch"))
 			sprite(Vector2(359,153),-1,384+6*68)
@@ -2342,7 +2551,7 @@ func _draw():
 			for k in 3:
 				sprite(Vector2(51+j*119,84+k*77),1,1000+j*9+[1,4,8][k])
 		return
-	if mode in ["play","pause","labmenu"] or (mode in ["settings","help"] and previous in ["pause","labmenu"]):
+	if mode in ["play","pause","labmenu"] or (mode in ["settings","help","splatter"] and previous in ["pause","labmenu"]):
 		world()
 		if mode=="play":
 			if device_time: label(device_message,240,74,ICE,1,true)
@@ -2353,6 +2562,9 @@ func _draw():
 		for i in 28:
 			var pos=Vector2(posmod(i*79+clock/3,480),posmod(61*i-clock/2,270))
 			draw_line(pos,pos+Vector2(1,1),GOLD)
+	if mode=="splatter":
+		effects_ui()
+		return
 	if mode=="labmenu":
 		draw_room_menu()
 		return
@@ -2361,15 +2573,36 @@ func _draw():
 		return
 	if device_time: label(device_message,240,2,ICE,1,true)
 	if mode=="home":
-		draw_texture(tex.logo,Vector2(25,1))
-		label("R E C O R D   %08d"%best,30,111,ICE)
+		draw_rect(Rect2(0,0,480,270),Color(.32,.01,.04,.22))
+		for point in [Vector2(224,-31),Vector2(-56,82),Vector2(390,191),Vector2(409,-37)]:
+			draw_texture_rect_region(tex.lens,Rect2(point,Vector2(140,140)),Rect2(0,0,128,128),Color(1,1,1,.54*fluid.option[0]*.01))
+		draw_texture(tex.logo,Vector2(25,-3))
+		draw_texture(tex.masthead,Vector2(21,97))
+		if fluid.option[0]:
+			for i in 4:
+				var pos=Vector2(203+7*i,115)
+				var dy=posmod(clock+44*i,178)
+				if dy<87:
+					var v=pos+Vector2(0,dy*.54)
+					draw_line(pos,v,Color("94142d"),1)
+					draw_circle(v,2,RED)
+		panel(292,245,177,19,INK)
+		label("RECORD  %08d"%best,324,250,GOLD)
 		choices(27,126,166)
 		label(accept_hint()+"   CONFERMA",29,255,Color("abbad0"))
 		return
 	if mode=="moves":
 		panel(42,14,396,244)
 		var instructions=["L","L L","L L L","L L L L","CORSA + L","SCHIVATA + L","SU + L","GIU + L","P","SU + P","GIU + P","TIENI P 0,5 S E RILASCIA","L, POI P OPPURE CORSA + P","IN ARIA  L","IN ARIA  L L","IN ARIA  GIU + L","IN ARIA  GIU + P","IN ARIA  DIAGONALE ALTA + L","IN ARIA  DIAGONALE BASSA + L","IN ARIA  SU + L O SU + P","PARRY, POI L","PARRY, POI P","IN ARIA  P OPPURE L L L","IN ARIA  L, POI GIU + P","SCHIVATA PERFETTA, POI L","A TERRA  L, POI GIU + P","SPARO A SEGNO, POI L","IN ARIA  L, POI SU + P","SCHIVATA, POI P"]
-		label("TECNICHE   %02d / 29"%(idx+1),240,25,GOLD,1,true)
+		label("TECNICHE   %02d / 30"%(idx+1),240,25,GOLD,1,true)
+		if idx==Moves.DATA.size():
+			label("MOTOSEGA",240,42,RED,2,true)
+			sprite(Vector2(214,137),1,5000+int(clock/3)%144)
+			label(controls.hint("saw")+"   /   SUL BERSAGLIO DORATO",240,163,Color.WHITE,1,true)
+			label("PARRY O PARALISI   >   ESECUZIONE",240,182,ICE,1,true)
+			label("1 UNITA    /    2 CONTRO I PESANTI",240,202,GOLD,1,true)
+			label("<  CAMBIA  >           "+back_hint()+"  INDIETRO",240,231,Color.WHITE,1,true)
+			return
 		label(Moves.DATA[idx][0],240,42,ICE,2,true)
 		sprite(Vector2(230,136),1,1000+(idx*4+int(clock/60)%4)*9+mini(8,int(clock/5)%12)+(144 if idx==28 else 0))
 		label(instructions[idx],240,171,Color.WHITE,1,true)
@@ -2487,6 +2720,8 @@ func pilot():
 		var close=(distance<60 and nearest!=null) or (arena and gap<85)
 		keys.fire=close and tick%61==0 and not cd and clip>0
 		keys.reload=not close and reserve>0 and clip<4 and not loading
+		if not without_saw and experiment not in ["blade","gun"] and nearest!=null and saw.target==null and not saw.cooldown and distance<58 and saw.fuel>=saw.cost(nearest):
+			keys.saw=saw.vulnerable(self,nearest) and tick%3==0
 		if experiment=="blade":
 			keys.fire=false
 			keys.reload=false
@@ -2508,6 +2743,12 @@ func pilot():
 				keys.dodge=true
 		if experiment=="noguard": keys.guard=false
 		if experiment=="nodash": keys.dodge=false
+		if capture and saw.target and saw.key()==14 and not stats.has("live_saw"):
+			stats.live_saw=1
+			snapshot("live-saw")
+		if capture and fluid.glass and not stats.has("live_lens"):
+			stats.live_lens=1
+			snapshot("live-lens")
 		if capture and stage==TOWER:
 			var slug="piano%d"%sector
 			if wave==1 and zone==1 and mobs and not mobs[0].wait and not stats.has(slug):
@@ -2554,12 +2795,14 @@ func pilot():
 		finish()
 		return
 	if mode=="win" or tests>58000:
+		print("CARNAGE used=",saw.used," finished=",saw.finished," lens=",fluid.stains_seen," peak=",fluid.peak)
 		if capture: print("RENDERED ",animation_log.keys())
 		print("STATS ",stats," VARIANTS ",traced.size())
 		print("END ",mode," stage=",stage," score=",score," hits=",test_hits," frames=",tests," elapsed_ms=",Time.get_ticks_msec()-start_ms)
 		finish(0 if mode=="win" and not failures else 1)
 
 func snapshot(n):
+	queue_redraw()
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(OS.get_executable_path().get_base_dir()+"/"+n+".png")
 
@@ -2646,6 +2889,7 @@ func checks():
 	deck_checks()
 	selection_checks()
 	interaction_checks()
+	diagnostics.checks(self)
 	print("FAILED=",failures)
 	finish(failures)
 
@@ -4223,7 +4467,7 @@ func controls_checks():
 	verify(drop>0 and vel.y>0 and not grounded and buffer==0 and hops==1,"down jump consumes jump once")
 
 
-const LAB_CHOICES=["SAGOMA","RAZOR","FURIA","IRIDE","BASTIONE","ARPIA","SISMA","REGGENTE","AGO","TRIADE","PRISMA","DOPPIO PARRY","LANCIO AEREO","COPPIA LASER","TRIPLA SALVA","MISTO","MOBILITA"]
+const LAB_CHOICES=["SAGOMA","RAZOR","FURIA","IRIDE","BASTIONE","ARPIA","SISMA","REGGENTE","AGO","TRIADE","PRISMA","DOPPIO PARRY","LANCIO AEREO","COPPIA LASER","TRIPLA SALVA","MISTO","MOBILITA","TAGLIO VERTICALE","TAGLIO ORIZZ.","DIAGONALE","PATIBOLO","BRECCIA ROSSA","AVVITAMENTO","POMPA VICINO","POMPA MEDIO","POMPA LONTANO"]
 func room_setup():
 	stage=0
 	score=0
@@ -4233,6 +4477,9 @@ func room_setup():
 	hero=Vector2(146,228)
 	inv=0
 	reserve=6
+	saw.fuel=3
+	saw.lab_variant=lab_index-17 if lab_index in range(17,23) else -1
+	if lab_index>=23: weapon=0
 	banner=0
 	items.clear()
 	platforms.clear()
@@ -4248,6 +4495,13 @@ func room_targets():
 	mobs.clear()
 	shots.clear()
 	lab_respawn=0
+	if lab_index>=17:
+		if lab_index<23:
+			var j=[0,2,1,7,5,4][lab_index-17]
+			spawn(hero.x+(-42 if hero.x>390 else 42),hero.y-(11 if j==4 else 0),j)
+		else:
+			spawn(146+[26,79,147][lab_index-23],228,1)
+		return
 	var group=[[0],[0],[1],[2],[3],[4],[5],[6],[7],[8],[9],[0],[1],[7,8],[7,8,9],[7,8,0,4],[]][lab_index]
 	if lab_index==16 and lab_aggro: begin_curtain()
 	for kind in group:
@@ -4267,13 +4521,14 @@ func room_menu():
 		menu("play")
 		return
 	var dx=int(pressed.right)-int(pressed.left)
-	idx=posmod(idx+int(pressed.down)-int(pressed.up),11)
-	if pressed.ok and idx in [1,2,3,4,9]: dx=1
+	idx=posmod(idx+int(pressed.down)-int(pressed.up),12)
+	if pressed.ok and idx in [1,2,3,4,9,10]: dx=1
 	if dx:
 		if idx==1: lab_index=posmod(lab_index+dx,LAB_CHOICES.size())
 		if idx==2: lab_aggro=not lab_aggro
 		if idx==3: difficulty=posmod(difficulty+dx,4)
 		if idx==4: lab_data=not lab_data
+		if idx==10: lab_soft=not lab_soft
 		if idx==9: weapon=1-weapon
 		if idx in [1,2,3,9]:
 			var selection=idx
@@ -4292,14 +4547,14 @@ func room_menu():
 				control_page=int(controls.gamepad)
 				controls.pad_page=controls.gamepad
 				menu("help")
-			10: menu("home")
+			11: menu("home")
 
 func draw_room_menu():
 	panel(63,8,354,253)
 	label("ALLENAMENTO",240,17,GOLD,2,true)
-	var items_ui=["COMBATTI","BERSAGLIO    < "+LAB_CHOICES[lab_index]+" >","AGGRESSIVITA < "+("SI" if lab_aggro else "NO")+" >","DIFFICOLTA   < "+LEVELS[difficulty]+" >","DIAGNOSTICA  < "+("SI" if lab_data else "NO")+" >","RIPRISTINA SALA","TECNICHE E COMBO","BESTIARIO","COMANDI","ARMA         < "+LOADOUT[weapon]+" >","MENU PRINCIPALE"]
+	var items_ui=["COMBATTI","BERSAGLIO    < "+LAB_CHOICES[lab_index]+" >","AGGRESSIVITA < "+("SI" if lab_aggro else "NO")+" >","DIFFICOLTA   < "+LEVELS[difficulty]+" >","DIAGNOSTICA  < "+("SI" if lab_data else "NO")+" >","RIPRISTINA SALA","TECNICHE E COMBO","BESTIARIO","COMANDI","ARMA         < "+LOADOUT[weapon]+" >","VULNERABILI  < "+("SI" if lab_soft or lab_index>=17 and lab_index<23 else "NO")+" >","MENU PRINCIPALE"]
 	for i in items_ui.size():
-		var y=43+i*17
+		var y=39+i*16
 		panel(84,y,312,16,GOLD if idx==i else INK)
 		label(items_ui[i],103,y+3,INK if idx==i else Color.WHITE)
 	label("SX/DX CAMBIA   "+accept_hint()+" CONFERMA   "+back_hint()+" GIOCA",240,235,ICE,1,true)
@@ -4324,11 +4579,17 @@ func room_debug(cam):
 	if swing:
 		var line=blade_line(blade_frame())
 		draw_line(line[0]-cam,line[1]-cam,Color(1,.95,.1,.48) if cutting() else Color(.6,.7,.85,.25),12)
-	panel(4,58,208,55,Color("101228db"))
-	label("POSE %04d   ATT %02d"%[body_frame(),age if swing else 0],11,61,GOLD)
-	label("PARRY %02d / CD %02d   INV %02d"%[guard,guard_cd,maxi(inv,maxi(0,dash-11+ROLL[difficulty]))],11,74)
-	label("SCATTO %02d   ARMA %02d"%[dash_cd,cd],11,87)
-	label("ATTIVO "+("SI" if cutting() else "NO")+"  BUFFER %02d"%guard_buffer,11,100,ICE)
+	panel(4,65,215,55,Color("101228db"))
+	label("POSE %04d   ATT %02d"%[body_frame(),age if swing else 0],11,68,GOLD)
+	label("PARRY %02d / CD %02d   INV %02d"%[guard,guard_cd,maxi(inv,maxi(0,dash-11+ROLL[difficulty]))],11,81)
+	label("SCATTO %02d   ARMA %02d"%[dash_cd,cd],11,94)
+	label("ATTIVO "+("SI" if cutting() else "NO")+"  BUFFER %02d"%guard_buffer,11,107,ICE)
+	panel(260,65,216,55,Color("101228db"))
+	label("GOCCE %03d   PARTI %02d"%[fluid.drops.size(),fluid.bits.size()],268,68,RED)
+	label("TRACCE %03d  LENTE %d"%[fluid.stains.size(),fluid.glass.size()],268,81)
+	var victim=saw.find_target(self)
+	label("FUEL %d  VULN %s  CD %02d"%[saw.fuel,"SI" if victim!=null and saw.vulnerable(self,victim) else "NO",saw.cooldown],268,94,GOLD)
+	label("SEGA %02d  PROTEZIONE %02d"%[saw.frame,saw.length-saw.frame+saw.freeze_cut if saw.target else saw_safe],268,107,ICE)
 	panel(0,240,480,30,INK)
 	label("INPUT  "+", ".join(input_log),12,242,ICE)
 	label("COMBO  "+" > ".join(move_log),12,255,GOLD)
@@ -4349,9 +4610,9 @@ func room_checks():
 	nav_tap(JOY_BUTTON_A)
 	verify(lab and mode=="labmenu","enter room using controller events")
 	nav_tap(JOY_BUTTON_DPAD_DOWN)
-	for j in 17:
+	for j in LAB_CHOICES.size():
 		nav_tap(JOY_BUTTON_DPAD_RIGHT)
-		verify(lab_index==(j+1)%17 and (mobs or lab_index==16),"controller room "+LAB_CHOICES[lab_index])
+		verify(lab_index==(j+1)%LAB_CHOICES.size() and (mobs or lab_index==16),"controller room "+LAB_CHOICES[lab_index])
 	nav_tap(JOY_BUTTON_DPAD_RIGHT)
 	nav_tap(JOY_BUTTON_DPAD_DOWN)
 	nav_tap(JOY_BUTTON_A)
@@ -4375,7 +4636,7 @@ func room_checks():
 	for i in 6: nav_tap(JOY_BUTTON_DPAD_DOWN)
 	nav_tap(JOY_BUTTON_A)
 	verify(mode=="moves","open room move list")
-	for i in Moves.DATA.size(): nav_tap(JOY_BUTTON_DPAD_RIGHT)
+	for i in Moves.DATA.size()+1: nav_tap(JOY_BUTTON_DPAD_RIGHT)
 	verify(idx==0,"controller cycles all moves")
 	nav_tap(JOY_BUTTON_B)
 	verify(mode=="labmenu","return to room menu")
