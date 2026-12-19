@@ -49,14 +49,14 @@ func checks(g):
 				g.spawn(225,228,j)
 				var victim=g.mobs[0]
 				victim.hp=1
-				var cost=s.cost(victim)
+				g.verify(s.fuel==3 and not s.points,"full start %d %d %d"%[level,gun,j])
 				g.pressed.saw=true
 				var ok=s.try_start(g)
 				var steps=0
 				while s.target and steps<70:
 					g.run_saw()
 					steps+=1
-				g.verify(ok and g.mobs.is_empty() and s.fuel==2-cost and s.cooldown==52 and steps in range(42,66) and fx.glass and g.saw_safe==12,"execution %d %d %d"%[level,gun,j])
+				g.verify(ok and g.mobs.is_empty() and s.fuel==2 and not s.points and s.cooldown==52 and steps in range(42,66) and fx.glass and g.saw_safe==12,"execution %d %d %d"%[level,gun,j])
 	g.sandbox_case()
 	g.difficulty=1
 	g.spawn(230,228,0)
@@ -64,15 +64,12 @@ func checks(g):
 	g.pressed.saw=true
 	s.fuel=0
 	g.verify(not s.try_start(g) and s.fuel==0 and unit.hp==6,"no fuel")
-	s.gain(g,5)
-	g.verify(s.fuel==1,"resource recovery")
-	g.spawn(216,228,5)
-	g.mobs.back().hp=1
-	g.verify(not s.try_start(g) and s.fuel==1,"two units for heavy")
-	g.mobs.pop_back()
-	g.verify(s.try_start(g) and not s.lethal,"raw strike on intact enemy")
+	for i in 5: s.credit_hit(g,s.attack("blade"))
+	g.verify(s.fuel==1 and not s.points,"one charge from five hits")
+	g.verify(s.try_start(g) and s.lethal,"one charge on intact Razor")
 	while s.target: g.run_saw()
-	g.verify(unit.hp==2 and unit.stun and s.fuel==0 and not s.try_start(g),"strike disables but cannot chain")
+	g.verify(not g.mobs and s.fuel==0 and s.points==0 and not s.try_start(g),"no self recharge")
+	resource_checks(g)
 	g.sandbox_case()
 	g.spawn(204,228,0)
 	g.spawn(236,228,2)
@@ -219,7 +216,190 @@ func checks(g):
 	g.lab_index=0
 	g.sandbox_case()
 
+func resource_checks(g):
+	var s=g.saw
+	for j in 10:
+		g.sandbox_case()
+		g.spawn(225,228,j)
+		var unit=g.mobs[0]
+		g.pressed.saw=true
+		s.fuel=1
+		s.points=40
+		var ok=s.try_start(g)
+		for frame in 70:
+			if not s.target: break
+			g.run_saw()
+		g.verify(ok and not s.target and not s.fuel and s.points==40,"one unit spent "+g.FOES[j])
+		if j in [3,5,6]:
+			g.verify(unit.hp==[5,7,33][[3,5,6].find(j)] and unit.stun,"resistant damage "+g.FOES[j])
+		else: g.verify(unit.hp<=0 and g.mobs.is_empty(),"full health execution "+g.FOES[j])
+	g.sandbox_case()
+	g.pressed.saw=true
+	g.verify(not s.try_start(g) and s.fuel==3,"no charge on empty input")
+	g.sandbox_case()
+	s.fuel=0
+	g.slash(0)
+	g.blade_contact(true)
+	g.verify(not s.points,"empty sword")
+	for j in [0,1,2]: g.spawn(210+5*j,228,j)
+	g.blade_contact(true)
+	g.blade_contact(true)
+	g.verify(s.points==20,"one credit across three blade targets and repeat contact")
+	g.slash(8)
+	g.blade_contact(true)
+	g.verify(s.points==45,"heavy adds 25")
+	for gun in 2:
+		g.sandbox_case()
+		s.fuel=0
+		g.weapon=gun
+		g.shoot()
+		for i in 20: g.update_shots()
+		g.verify(s.points==0,"gun miss "+str(gun))
+		g.spawn(225,228,0)
+		g.spawn(227,228,1)
+		g.cd=0
+		g.shoot()
+		for i in 20: g.update_shots()
+		g.verify(s.points==(35 if gun else 30),"one reward per shot "+str(gun))
+	g.sandbox_case()
+	s.fuel=0
+	for j in 4: g.spawn(205+j*14,228,j)
+	g.pressed.nova=true
+	g.step_hero()
+	g.verify(s.points==25,"one impulse hits four")
+	g.sandbox_case()
+	s.fuel=0
+	g.perfect(null)
+	g.verify(s.points==0,"parry alone never refuels")
+	g.spawn(218,228,2)
+	g.bullet(g.center(),Vector2.RIGHT,3,10,4)
+	g.shots.back().credit=s.attack("return")
+	for i in 10: g.update_shots()
+	g.verify(s.points==20,"reflected impact credits once")
+	g.sandbox_case()
+	s.fuel=0
+	var token=s.attack("blade")
+	for i in 24: s.credit_hit(g,token)
+	g.verify(s.points==20,"repeated ticks retire shared credit")
+	s.credit_hit(g,s.attack("pump"))
+	s.credit_hit(g,s.attack("arc"))
+	s.credit_hit(g,s.attack("heavy"))
+	g.verify(s.fuel==1 and s.points==10 and s.flash_ticks>0,"overflow carries immediately")
+	g.spawn(218,228,1)
+	g.pressed.saw=true
+	g.verify(s.try_start(g) and s.fuel==0 and s.points==10,"immediate use keeps next fraction")
+	g.sandbox_case()
+	s.fuel=2
+	s.points=95
+	s.credit_hit(g,s.attack("arc"))
+	token=s.attack("pump")
+	for i in 12: s.credit_hit(g,token)
+	g.verify(s.fuel==3 and not s.points,"capacity clamp")
+	s.fuel-=1
+	s.credit_hit(g,token)
+	g.verify(not s.points,"full tank cannot bank extra pellet")
+	g.sandbox_case()
+	g.arena=true
+	g.boss={"hp":80,"max":80,"p":Vector2(268,196),"hit":0}
+	g.pressed.saw=true
+	var started=s.try_start(g)
+	for i in 32:
+		if not s.target: break
+		g.run_saw()
+	g.verify(started and g.boss.hp==74 and s.fuel==2 and not s.points,"boss strike without execution")
+	g.weapon=0
+	g.shoot()
+	for i in 12: g.update_shots()
+	g.verify(s.points==30,"single credit on boss for nine pellets")
+	g.sandbox_case()
+	s.fuel=1
+	for pct in [20,40,60,80,100]:
+		s.credit_hit(g,s.attack("blade"))
+		var previous=s.fullness(1)
+		for i in s.FILL_TICKS:
+			s.advance_hud()
+			g.verify(s.fullness(1)>=previous,"monotone gauge")
+			previous=s.fullness(1)
+		g.verify(is_equal_approx(s.fullness(1),float(pct)/100) and s.fullness(0)==1 and s.fullness(2)==0,"HUD fraction "+str(pct))
+
+	g.sandbox_case()
+	s.fuel=1
+	s.credit_hit(g,s.attack("pump"))
+	g.start_level(0,false)
+	g.verify(s.fuel==1 and s.points==30 and is_equal_approx(s.meter,.30),"progress survives mission transition")
+	g.new_game()
+	g.verify(s.fuel==3 and s.points==0 and s.fullness(2)==1.0,"new campaign fills all slots")
+	g.sandbox_case()
+	s.fuel=0
+	g.spawn(235,228,1)
+	var distant=g.mobs[0]
+	distant.wait=3
+	token=s.attack("blade")
+	g.kill_mob(distant,3,"blade",Vector2.RIGHT,Vector2.ZERO,true,-1,token)
+	g.verify(not s.points and token.amount==20,"inactive targets give no credit")
+	g.sandbox_case()
+	var fx=g.fluid
+	fx.rng.seed=16042
+	var middle=0
+	var tilts={}
+	var centers={}
+	var sizes={}
+	for i in 160:
+		fx.lens_cd=0
+		fx.splash(g,Vector2.RIGHT,i%4==0)
+		var fresh=fx.glass.back()
+		if fresh.slot==6:
+			middle+=1
+			centers[fresh.pos.round()]=true
+		tilts[roundi(fresh.rotation*10)]=true
+		sizes[int(fresh.size)]=true
+		if i%4==0 and fresh.slot!=6: g.verify(false,"missing center splatter")
+	g.verify(middle>55 and centers.size()>45 and tilts.size()>8 and sizes.size()>25,"varied center positions, angles and sizes")
+	g.verify(fx.glass.size()<=fx.CAPS[3] and fx.glass.filter(func(a):return a.slot==6).size()<=1,"lens coverage bounded")
+	print("LENS sample=",middle," centers=",centers.size()," tilts=",tilts.size()," sizes=",sizes.size())
+	for i in 210: fx.step(g)
+	g.verify(not fx.glass,"all splashes expired")
+	fx.saw_spray(Vector2(185,200),-1,true)
+	g.verify(fx.drops.size()==8,"eight particles per active lethal saw step")
+	g.sandbox_case()
+
+func capture_gauge(g):
+	g.queue_redraw()
+	await RenderingServer.frame_post_draw
+	return g.get_viewport().get_texture().get_image()
+
+func gauge_checks(g):
+	var s=g.saw
+	g.sandbox_case()
+	var full=await capture_gauge(g)
+	s.fuel=0
+	var empty=await capture_gauge(g)
+	for i in 3:
+		var x=63+18*i
+		var rows=[]
+		for y in range(61,50,-1):
+			if full.get_pixel(x,y).r-empty.get_pixel(x,y).r>.45: rows.append(y)
+		g.verify(rows.size()==7,"lit rows "+str(rows))
+		for j in 5:
+			s.credit_hit(g,s.attack("blade"))
+			for t in s.FLASH_TICKS: s.advance_hud()
+			var pic=await capture_gauge(g)
+			var coverage=0.0
+			var prev=1.0
+			var ordered=true
+			for y in rows:
+				var low=empty.get_pixel(x,y).r
+				var ratio=(pic.get_pixel(x,y).r-low)/(full.get_pixel(x,y).r-low)
+				ordered=ordered and ratio<=prev+.025
+				coverage+=ratio
+				prev=ratio
+			var pct=(j+1)*20
+			g.verify(ordered and absf(coverage/7.0-pct*.01)<.025,"rendered bottom fill %d %d"%[i,pct])
+			if i==1 and j==1: await g.snapshot("motosega-40")
+	g.sandbox_case()
+
 func gallery(g):
+	await gauge_checks(g)
 	g.sandbox_case()
 	g.menu("home")
 	await g.snapshot("titolo")

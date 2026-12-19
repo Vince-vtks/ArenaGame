@@ -154,7 +154,7 @@ var without_saw=false
 var cue_alt={}
 var foley_gate={}
 var burning=0
-var last_fuel=-200
+var blade_credit=null
 var execution_log={}
 const SOUNDS=["start","idle","rev","grind","brake","steel","wet","slice","rip","land","burst","lens","prime"]
 
@@ -595,7 +595,7 @@ func handle_menu():
 			var resume=sector
 			score=0
 			lives=3
-			start_level(resume if stage==TOWER else 0)
+			start_level(resume if stage==TOWER else 0,false)
 			if stage==TOWER: return
 			sector=resume
 			camera_x=sector*SPAN
@@ -608,7 +608,7 @@ func handle_menu():
 			menu("home")
 		"PROSSIMA MISSIONE":
 			stage+=1
-			start_level()
+			start_level(0,false)
 		"ESCI":
 			save()
 			finish()
@@ -628,7 +628,7 @@ func spawn(x,y,kind,delay_frames=0):
 	var life=LIFE[kind]
 	mobs.append({"p":Vector2(x,y),"base":Vector2(x,y),"type":kind,"hp":life,"max":life,"cd":18+int(x)%27,"hit":0,"dir":-1,"wind":0,"attack":-1,"active":0,"stun":0,"target":Vector2.ZERO,"cycle":0,"wait":delay_frames,"spent":false,"recover":0,"awake":false,"vy":0.0,"vx":0.0,"slot":0,"total":0,"duration":0,"last_move":-1,"turn":0,"evade":0,"juggle":0,"tough":0,"stance":0,"flank":false,"time":0,"follow":false,"walk":false,"evade_cd":0,"react":0,"origin":Vector2.ZERO,"ray":Vector2.ZERO,"locked":false,"beam":0,"flashes":0,"lasers":0,"shock":0,"immunity":0})
 
-func reset_skills():
+func reset_skills(refill):
 	for k in ["guard","guard_cd","counter","dash","dash_cd","chain","swing","drop","jet","combo","queued","freeze","grace","buffer"]:
 		set(k,0)
 	hops=1
@@ -667,11 +667,10 @@ func reset_skills():
 	for k in ["laser_gap","curtain","arena_intro","fire_buffer","reward_chain","reward_timer","dodge_window","dodge_glow","shell_lock"]:
 		set(k,0)
 	fluid.clear()
-	saw.reset(true)
-	if lab: saw.fuel=3
+	saw.reset(refill)
 	saw_safe=0
 	notice_time=0
-	last_fuel=-200
+	blade_credit=null
 	air_budget=3
 	for k in ["loading","recoil","charge","heavy_queue","hurt","death","land","accel","brake","failed","success","air_chain","age","streak","lockout","schedule","impact_ring","fire_link","guard_buffer","dash_buffer","carry"]:
 		set(k,0)
@@ -685,7 +684,7 @@ func ledge(x,y,w,loot=0):
 	platforms.append(Rect2(x,y,w,16))
 	if loot: items.append([Vector2(x+w*.5,y-16),loot])
 
-func start_level(checkpoint=0):
+func start_level(checkpoint=0,refill=true):
 	menu("play")
 	music.pitch_scale=[1.0,1.08,1.16,1.12][stage]
 	tick=0
@@ -700,7 +699,7 @@ func start_level(checkpoint=0):
 	wave=0
 	arena=false
 	boss={}
-	reset_skills()
+	reset_skills(refill)
 	last_choice.fill(-1)
 	sector=0
 	relays.clear()
@@ -837,19 +836,15 @@ func hit(heavy_hit=false,source=Vector2.ZERO,damage=1):
 		charges=maxi(1,charges)
 		shots.clear()
 
-func kill_mob(m,damage,source="blast",dir=Vector2.UP,at=Vector2.ZERO,near=true,cut=-1):
+func kill_mob(m,damage,source="blast",dir=Vector2.UP,at=Vector2.ZERO,near=true,cut=-1,credit=null):
 	if m.hp<=0 or m.wait>0: return
 	if training and training<7: return
 	m.hp-=damage
+	if damage>0: saw.credit_hit(self,credit)
 	m.hit=5
 	if source!="pump" or m.hp<=0 or m.get("wet_serial",-1)!=blast_id:
 		if source=="pump": m.wet_serial=blast_id
 		fluid.impact(self,m,damage,source,dir,at,near,cut)
-	if m.hp<=0 and source=="blade" and not training:
-		var skilled=style in [3,11,12,16,20,21,23,24,25,27,28] or air_chain>=2
-		if tick-last_fuel>18 and style_recent.count(style)==1:
-			saw.gain(self,2 if skilled else 1)
-			last_fuel=tick
 	if m.hp<=0:
 		if not training:
 			if tick-last_kill<105: style_gain(44,8)
@@ -882,9 +877,6 @@ func perfect(m):
 	precision=19 if is_just else 0
 	if is_just:
 		count_event("perfect_guard")
-		if tick-last_fuel>40:
-			saw.gain(self,1)
-			last_fuel=tick
 	controls.vibration("perfect" if is_just else "guard")
 	guard=0
 	guard_cd=0
@@ -976,6 +968,7 @@ func select_pose(n):
 	return base
 
 func slash(n):
+	blade_credit=saw.attack("heavy" if Moves.DATA[n][4]>=6 else "blade")
 	swing_entry=-1
 	var follow=tick-previous_move_tick<46
 	if n in [20,21]: swing_entry=7
@@ -1084,7 +1077,7 @@ func connect_blade(m):
 	var flight_dir=Vector2(strike_dir,-.32)
 	if style in [6,9,14,17,19,27]: flight_dir=Vector2(.42*strike_dir,-1)
 	if style in [10,15,16,18,23,25]: flight_dir=Vector2(.33*strike_dir,.82)
-	kill_mob(m,damage,"blade",flight_dir.normalized())
+	kill_mob(m,damage,"blade",flight_dir.normalized(),Vector2.ZERO,true,-1,blade_credit)
 	if m.hp<=0:
 		count_event("blade_kill")
 		if style in [3,11,12,16,20,21,23,25,27] or (air_chain>=2 and not grounded):
@@ -1123,16 +1116,17 @@ func blade_contact(slam=false):
 		style_gain(style,9)
 		last_blade=tick
 		count_event("boss_blade")
-		hurt_boss(Moves.DATA[style][4])
+		hurt_boss(Moves.DATA[style][4],blade_credit)
 		connected=true
 		struck.append("boss")
 		freeze=4
 		shake=4
 		spark(boss.p,ICE,18)
 
-func hurt_boss(damage):
-	if cleared: return
+func hurt_boss(damage,credit=null):
+	if cleared or boss.hp<=0: return
 	boss.hp-=damage
+	if damage>0: saw.credit_hit(self,credit)
 	fluid.spray(boss.p,Vector2.LEFT,mini(24,ceili(damage*2.7)),3.6)
 	boss.hit=4
 	if boss.hp<=0:
@@ -1173,7 +1167,6 @@ func reward_point():
 
 func style_gain(id,amount):
 	if training: return
-	var old_rank=int(flair/30)
 	var repeats=style_recent.count(id)
 	if repeats>=2:
 		flair=maxf(0,flair-6)
@@ -1183,9 +1176,6 @@ func style_gain(id,amount):
 		if id<28 and tick-last_blade<55 and repeats==0: bonus*=1.15
 		flair=clampf(flair+amount*bonus*(.27 if repeats else 1.0),0,210)
 		if repeats==0: score+=5*int(flair/30)
-	if id<29 and old_rank<int(flair/30) and int(flair/30)>=4 and tick-last_fuel>120:
-		saw.gain(self,1)
-		last_fuel=tick
 	style_recent.append(id)
 	if style_recent.size()>6: style_recent.pop_front()
 	last_hit_tick=tick
@@ -1220,13 +1210,16 @@ func shoot():
 	var origin=hero+Vector2(7*gun_side(),-10 if low else -22)
 	if weapon==1:
 		bullet(origin+dir*3,dir,Balance.ARC_SPEED,Balance.ARC_DAMAGE,Balance.REVOLVER)
+		shots.back().credit=saw.attack("arc")
 		spark(origin+dir*22,ICE,9,2.4)
 		sound("arc",1.28)
 		count_event("arc_used")
 	else:
+		var shell_credit=saw.attack("pump")
 		for a in Balance.PUMP_SPREAD:
 			bullet(origin+dir*3,dir.rotated(a),Balance.PUMP_SPEED,1,Balance.SHOTGUN)
 			shots.back().serial=blast_id
+			shots.back().credit=shell_credit
 		spark(origin+dir*26,GOLD,18,3.2)
 		sound("bore",1.24)
 		sound("shot",.78)
@@ -1239,7 +1232,7 @@ func arc_hit(m,s):
 	spark(s.p,ICE,13,2.8)
 	sound("clang",.58)
 	if m==null:
-		hurt_boss(s.damage)
+		hurt_boss(s.damage,s.get("credit"))
 		return
 	var front=m.type==3 and m.dir*s.v.x<0 and not m.stun
 	if not m.shock and not m.immunity and not m.locked:
@@ -1248,7 +1241,7 @@ func arc_hit(m,s):
 		stun(m,m.stun)
 		m.evade=0
 		count_event("shock")
-	kill_mob(m,s.damage*(.4 if front else 1.0),"arc",s.v.normalized(),s.p,false)
+	kill_mob(m,s.damage*(.4 if front else 1.0),"arc",s.v.normalized(),s.p,false,-1,s.get("credit"))
 	if m.hp<=0: count_event("arc_kill")
 
 func shotgun_hit(m,s):
@@ -1269,10 +1262,10 @@ func shotgun_hit(m,s):
 				m.vx=signf(s.v.x)*3.2
 				spark(s.p,GOLD,9,3.4)
 	if boss_target:
-		hurt_boss(power)
+		hurt_boss(power,s.get("credit"))
 	else:
 		if m.type==3 and m.dir*s.v.x<0 and not m.stun: power*=.22
-		kill_mob(m,power,"pump",s.v.normalized(),s.p,s.time<=5)
+		kill_mob(m,power,"pump",s.v.normalized(),s.p,s.time<=5,-1,s.get("credit"))
 		if m.hp<=0: count_event("shot_kill")
 
 func move_player():
@@ -1495,7 +1488,6 @@ func move_player():
 				_:
 					if reserve>=6: continue
 					give_shell(1,"SCORTA")
-					saw.gain(self,1)
 			sound("take")
 			score+=75
 			items.erase(item)
@@ -1537,12 +1529,13 @@ func move_player():
 		shake=8
 		inv=maxi(inv,38)
 		sound("nova")
+		var impulse_credit=saw.attack("blast")
 		shots.clear()
 		for m in mobs.duplicate():
 			if m.p.x<camera_x+480 and not m.wait:
 				stun(m,25)
-				kill_mob(m,2,"blast",(m.p-hero).normalized())
-		if arena: hurt_boss(5)
+				kill_mob(m,2,"blast",(m.p-hero).normalized(),Vector2.ZERO,true,-1,impulse_credit)
+		if arena: hurt_boss(5,impulse_credit)
 
 func lesson():
 	if training==1 and grounded and hero.y==108: training=2
@@ -1581,7 +1574,6 @@ func lockdown():
 		if sector%3==0: charges=mini(charges+1,2)
 		score+=1500
 		if difficulty==0: hp=mini(hp+1,7)
-		saw.gain(self,2)
 		if sector%2==0: give_shell(1,"ARENA")
 		sound("take")
 		return
@@ -1909,6 +1901,7 @@ func update_shots():
 				perfect(s.source)
 				s.damage=10
 				s.kind=4
+				s.credit=saw.attack("return")
 				var dest=s.p-s.v
 				if s.source!=null: dest=s.source.p-Vector2(0,19)
 				elif arena: dest=boss.p
@@ -1934,7 +1927,7 @@ func update_shots():
 				spark(s.p,GOLD,4)
 				if s.kind==Balance.REVOLVER: arc_hit(null,s)
 				elif s.kind==5: shotgun_hit(null,s)
-				else: hurt_boss(s.damage)
+				else: hurt_boss(s.damage,s.get("credit"))
 			continue
 		for m in mobs:
 			if m.wait>0: continue
@@ -1953,7 +1946,7 @@ func update_shots():
 					sound("clang",.24)
 				elif m.stun or (m.type==3 and s.v.x*m.dir>0) or (m.recover and m.type in [1,4,5]):
 					damage*=1.6
-				kill_mob(m,damage,"return",s.v.normalized(),s.p,false)
+				kill_mob(m,damage,"return",s.v.normalized(),s.p,false,-1,s.get("credit"))
 				break
 
 func holding_impact():
@@ -2008,6 +2001,7 @@ func boss_frame():
 func _physics_process(_dt):
 	if quitting or audit: return
 	clock+=1
+	if mode=="play": saw.advance_hud()
 	read_input()
 	if lab and mode=="play":
 		if pressed.reset: room_setup()
@@ -2316,11 +2310,11 @@ func world():
 	for m in mobs:
 		if m!=saw.target:
 			enemy(m,cam)
-			if not m.wait and not m.locked and not saw.target and saw.fuel>=saw.cost(m) and saw.vulnerable(self,m) and not saw.cooldown and m.p.distance_to(hero)<65:
+			if not m.wait and not m.locked and not saw.target and saw.fuel>0 and saw.vulnerable(self,m) and not saw.cooldown and m.p.distance_to(hero)<65:
 				var p=m.p-cam+Vector2(0,6)
 				draw_line(p-Vector2(12,0),p+Vector2(12,0),INK,6)
 				for k in range(-9,12,5): draw_line(p+Vector2(k,-2),p+Vector2(k-2,2),GOLD,3)
-	if saw.target and saw.target.hp>0:
+	if saw.target and not saw.boss_contact and saw.target.hp>0:
 		var phase=clampi(int((saw.progress()-.2)*10),0,5)
 		var frame=6000+saw.target.type*36+saw.variant*6+phase
 		if not fluid.option[6]: frame=384+saw.target.type*68+52+phase%4 if saw.target.type<7 else 2008+(saw.target.type-7)*48+36+phase
@@ -2406,14 +2400,7 @@ func world():
 	if lab: room_debug(cam)
 
 func hud():
-	panel(7,49,121,15,INK)
-	label(controls.hint("saw").left(6),12,52,GOLD if not saw.cooldown else Color.GRAY)
-	for i in 3:
-		var c=RED if saw.fuel>i else Color("503449")
-		if saw.fuel==i and saw.points: c=Color("973849")
-		draw_line(Vector2(62+i*18,56),Vector2(74+i*18,56),c,7)
-		draw_line(Vector2(64+i*18,54),Vector2(72+i*18,54),GOLD if saw.fuel>i else INK,1)
-	if saw.cooldown: draw_line(Vector2(60,62),Vector2(60+56*saw.cooldown/52.0,62),ICE,2)
+	saw.draw_hud(self)
 	if notice_time and not lab_data:
 		panel(164,222,152,16,INK)
 		label(notice_text,240,225,GOLD,1,true)
@@ -2600,7 +2587,7 @@ func _draw():
 			sprite(Vector2(214,137),1,5000+int(clock/3)%144)
 			label(controls.hint("saw")+"   /   SUL BERSAGLIO DORATO",240,163,Color.WHITE,1,true)
 			label("PARRY O PARALISI   >   ESECUZIONE",240,182,ICE,1,true)
-			label("1 UNITA    /    2 CONTRO I PESANTI",240,202,GOLD,1,true)
+			label("1 CARICA   /   RICARICA CON I COLPI",240,202,GOLD,1,true)
 			label("<  CAMBIA  >           "+back_hint()+"  INDIETRO",240,231,Color.WHITE,1,true)
 			return
 		label(Moves.DATA[idx][0],240,42,ICE,2,true)
@@ -2720,7 +2707,7 @@ func pilot():
 		var close=(distance<60 and nearest!=null) or (arena and gap<85)
 		keys.fire=close and tick%61==0 and not cd and clip>0
 		keys.reload=not close and reserve>0 and clip<4 and not loading
-		if not without_saw and experiment not in ["blade","gun"] and nearest!=null and saw.target==null and not saw.cooldown and distance<58 and saw.fuel>=saw.cost(nearest):
+		if not without_saw and experiment not in ["blade","gun"] and nearest!=null and saw.target==null and not saw.cooldown and distance<58 and saw.fuel>0:
 			keys.saw=saw.vulnerable(self,nearest) and tick%3==0
 		if experiment=="blade":
 			keys.fire=false
@@ -4477,7 +4464,6 @@ func room_setup():
 	hero=Vector2(146,228)
 	inv=0
 	reserve=6
-	saw.fuel=3
 	saw.lab_variant=lab_index-17 if lab_index in range(17,23) else -1
 	if lab_index>=23: weapon=0
 	banner=0

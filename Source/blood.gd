@@ -6,6 +6,22 @@ const PRESETS=["DISATTIVATO","MODERATO","BRUTALE","CARNAGE"]
 # volume, lens, opacity, lifetime, density, shake, dismemberment
 const VALUES=[[0,0,0,0,0,30,0],[40,1,35,35,40,50,0],[75,1,65,70,75,80,1],[100,1,90,100,100,100,1]]
 const CAPS=[460,64,126,6]
+# World spray and lens have independent limits. Positions use viewport pixels.
+const HIT_SCALE=1.08
+const KILL_SCALE=1.07
+const BURST_SCALE=1.75
+const SAW_SCALE=1.87
+const SAW_JET=[4,8]
+const LENS_INTERVAL=50
+const CENTER_CHANCE=.34
+const HARD_CENTER_CHANCE=.62
+const LENS_TILT=.62
+const CENTRAL_LIFE=Vector2i(74,114)
+const OUTER_LIFE=Vector2i(106,202)
+const MAIN_SIZE=Vector2(116,151)
+const SECONDARY_SIZE=Vector2(55,96)
+const CENTRAL_SIZE=Vector2(48,77)
+const FORCED_CENTRAL_SIZE=Vector2(70,103)
 var option=VALUES[3].duplicate()
 var profile=3
 var rng=RandomNumberGenerator.new()
@@ -280,6 +296,9 @@ func death_style(g):
 	if g.style in [4,8,11,12,18,22]: return 4
 	return 1
 
+func saw_spray(bite,facing,lethal):
+	spray(bite,Vector2(-facing,-.6),SAW_JET[int(lethal)],4.2)
+
 func impact(g,m,dmg,source,dir,at,near,cut=-1):
 	var dead=m.hp<=0
 	var j=m.type
@@ -289,7 +308,7 @@ func impact(g,m,dmg,source,dir,at,near,cut=-1):
 	var range_px=g.center().distance_to(pos)
 	var severity=clampf(dmg*.18+1.15-m.hp/m.max,.5,2.4)
 	var energy=clampf(2+severity+absf(g.vel.x)*.18,2,6)
-	var amount=weight*(8+severity*6)*(1.0 if near else .65)
+	var amount=HIT_SCALE*weight*(8+severity*6)*(1.0 if near else .65)
 	var burst=source=="blast" or (source=="pump" and near)
 	var finisher=source=="saw"
 	if source=="arc": amount*=.48
@@ -299,11 +318,14 @@ func impact(g,m,dmg,source,dir,at,near,cut=-1):
 	if frames-last_foley>=3:
 		last_foley=frames
 		g.foley("slice" if source=="blade" else "wet",.52)
-	if not dead: return
+	if not dead:
+		if near and (source=="tooth" or (source=="blade" and dmg>=9)):
+			splash(g,dir,false,true)
+		return
 	if finisher: g.count_event("execution")
 	elif burst: g.count_event("burst")
 	if range_px<90 and option[0]: grime=mini(3,grime+(2 if burst or finisher else 1))
-	var scale=1.6 if burst or finisher else (.55 if source=="arc" else 1.0)
+	var scale=SAW_SCALE if finisher else (BURST_SCALE if burst else (.55 if source=="arc" else KILL_SCALE))
 	spray(pos,dir,45*scale*weight,energy*1.35,1.3)
 	spray(pos,Vector2.UP,30*scale*weight,energy,2.7)
 	if cut<0: cut=death_style(g) if source=="blade" else 1
@@ -319,43 +341,63 @@ func impact(g,m,dmg,source,dir,at,near,cut=-1):
 		g.foley("rip",.74)
 	var multi=g.tick-g.last_kill<22
 	if finisher or j==6 or (range_px<100 and (burst or cut==6 or multi or (source=="blade" and dmg>=6))):
-		splash(g,dir,finisher or j==6)
+		splash(g,dir,finisher or j==6,burst or multi or dmg>=6)
 	if not finisher:
 		if multi: g.notice("MASSACRO",56,10)
 		elif burst and source=="pump": g.notice("A BRUCIAPELO",57,10)
 		elif dismember and not g.grounded: g.notice("MACELLO AEREO",58,9)
 		elif dismember and cut==6: g.notice("TAGLIO NETTO",59,8)
 
-func splash(g,dir,forced=false):
+func splash(g,dir,forced=false,violent=false):
 	if not option[1] or not option[2] or (lens_cd and not forced): return
-	lens_cd=54
+	lens_cd=LENS_INTERVAL
 	g.foley("lens",.86)
 	stains_seen+=1
-	# Six separated edge zones keep the middle and warning strip clear.
+	var center_hit=forced or rng.randf()<(HARD_CENTER_CHANCE if violent else CENTER_CHANCE)
 	var first=(0 if dir.x<0 else 3)+rng.randi_range(0,2)
-	for i in (4 if forced else 2):
-		var slot=(first+i*5)%6
-		for old in glass.duplicate():
-			if old.slot==slot: glass.erase(old)
-		var origin=Vector2(37 if slot<3 else 443,60+slot%3*74)
-		origin+=Vector2(rng.randf_range(-13,13),rng.randf_range(-12,10))
-		glass.append({"slot":slot,"pos":origin,"id":rng.randi_range(0,7),"life":rng.randi_range(106,202),"age":0,"size":rng.randf_range(112,149) if not i else rng.randf_range(54,99)})
+	var count=5 if forced else (3 if violent else 2)
+	for i in count:
+		var central=center_hit and i==count-1
+		var slot=6 if central else (first+i*5)%6
+		# One central splash at most. Reuse an occupied lane before eviction.
+		for index in range(glass.size()-1,-1,-1):
+			if glass[index].slot==slot: glass.remove_at(index)
+		if glass.size()>=CAPS[3]: glass.pop_front()
+		var pos=Vector2.ZERO
+		var sizes=MAIN_SIZE if i==0 else SECONDARY_SIZE
+		var life=OUTER_LIFE
+		if central:
+			var spread=Vector2(55,36) if forced else Vector2(90,49)
+			pos=Vector2(240,136)+Vector2(rng.randf_range(-spread.x,spread.x),rng.randf_range(-spread.y,spread.y))
+			life=CENTRAL_LIFE
+			sizes=FORCED_CENTRAL_SIZE if forced else CENTRAL_SIZE
+		else:
+			var inset=rng.randf_range(24,78 if not i else 129)
+			pos=Vector2(inset if slot<3 else 480-inset,57+slot%3*72+rng.randf_range(-20,20))
+		glass.append({"slot":slot,"pos":pos,"id":rng.randi_range(0,7),
+			"life":rng.randi_range(life.x,life.y),"age":0,"size":rng.randf_range(sizes.x,sizes.y),
+			"rotation":rng.randf_range(-LENS_TILT,LENS_TILT)+dir.y*.24,
+			"slide":rng.randf_range(12,28),"mirror":-1 if rng.randi()%2 else 1})
 	peak[3]=maxi(peak[3],glass.size())
 
 func lens(g):
 	if not option[1] or not option[2]: return
 	for spot in glass:
 		var f=spot.age/float(spot.life)
-		var p=spot.pos+Vector2(0,17*f*f+7*f)
+		var p=spot.pos+Vector2(0,spot.slide*f*f+6*f)
 		var size=spot.size*(1-.5*pow(maxf(0,1.0-spot.age/6.0),2))
-		var opacity=option[2]*.009*(1-smoothstep(.57,1.0,f))
+		var central=spot.slot==6
+		var opacity=option[2]*.009*(1-smoothstep(.35 if central else .57,1.0,f))
 		var dist=p.distance_to(g.center()-Vector2(g.camera_x,g.camera_y))
-		opacity*=.23+.77*smoothstep(29,88,dist)
-		if g.warning or g.flight: opacity*=.41
+		opacity*=.68+.32*smoothstep(24,80,dist)
+		if g.warning or g.flight: opacity*=.55
 		var n=spot.id
-		g.draw_texture_rect_region(g.tex.lens,Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size),Rect2(n%4*128,int(n/4)*128,128,128),Color(1,1,1,opacity))
+		g.draw_set_transform(p.round(),spot.rotation,Vector2(spot.mirror,1))
+		g.draw_texture_rect_region(g.tex.lens,Rect2(-Vector2.ONE*size*.5,Vector2.ONE*size),Rect2(n%4*128,int(n/4)*128,128,128),Color(1,1,1,opacity))
+		g.draw_set_transform(Vector2.ZERO)
+		# The splat rotates on impact, the drips still obey screen gravity.
 		for k in 3:
-			var start=p+Vector2((k-1)*size*.092,0)
+			var start=p+Vector2((k-1)*size*.092,-size*.08).rotated(spot.rotation)
 			var end=start+Vector2(k-1,(.19+f*(.36+k*.14))*size)
 			g.draw_line(start,end,Color(REDS[1],opacity*.76),2)
 			g.draw_circle(end,2,Color(REDS[2],opacity))

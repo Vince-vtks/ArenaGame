@@ -72,12 +72,12 @@ Le preferenze restano sul PC in
 Record, audio e schermo usano profilo.cfg nella stessa cartella.
 
 MOTOSEGA
-Avvicinati e premi V oppure la croce direzionale sinistra. I segmenti
-sotto la salute indicano il carburante. Una striscia dorata sotto il
-bersaglio segnala che è possibile eseguirlo. Prova dopo la paralisi
-della Revolver, un parry o una serie di fendenti. Conserva due unità
-per Bastione, Sisma e Reggente. Il taglio su un bersaglio ancora in
-forze consuma un'unità e crea un'apertura per la lama.
+Avvicinati e premi V oppure la croce direzionale sinistra. Parti con tre
+cariche. Ne spendi una per uso, anche contro pesanti e boss. I nemici
+comuni cadono subito. La striscia dorata segnala un bersaglio eseguibile.
+Colpisci con le altre armi per riempire i simboli dal basso. Una spada
+ricarica il 20% o il 25% in base alla tecnica, il pompa il 30% per
+scarica, la Revolver il 35%. La motosega non ricarica se stessa.
 Nella sala scorri i bersagli dopo MOBILITA per trovare le sei prove
 di esecuzione e i tre bersagli a distanza del pompa. T oppure croce
 direzionale su ripristinano anche le tre unità di carburante.

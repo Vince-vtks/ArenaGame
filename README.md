@@ -2,11 +2,12 @@
 
 Edizione alternativa di Iron Rebellion 6.0 per Windows x64. Contiene violenza grafica in pixel art. Nel menu **Impostazioni → Splatter** puoi ridurre o disattivare sangue, schizzi e smembramenti. Il profilo iniziale è Carnage.
 
-Estrai **IronRebellion-Carnage-Windows.zip** per intero ed esegui **Build/IronRebellion-Carnage.exe**. Tieni accanto all'eseguibile il suo file PCK. Non occorrono Godot, browser o connessione. Per lo sviluppo importa Source/project.godot con Godot 4.4.1 Standard.
+Questo branch contiene la prova delle modifiche a motosega e schizzi. Per giocare a questa revisione importa **Source/project.godot** con Godot 4.4.1 Standard e premi F5. Lo ZIP della Carnage Edition 1.0 rimane quello originale.
 
 - [Comandi e avvio](Build/CARNAGE-LEGGIMI.txt)
 - [Manuale delle 30 tecniche](Build/CARNAGE-MOSSE.md)
-- [Rapporto di collaudo](Rapporto-Carnage.md)
+- [Registro e test della revisione](Registro-Motosega.md)
+- [Rapporto di collaudo della versione 1.0](Rapporto-Carnage.md)
 - [Registro di sviluppo](Registro-Carnage.md)
 - [Galleria delle catture, inclusa nei sorgenti](Verifica-Carnage/Galleria.html)
 
@@ -14,11 +15,13 @@ Estrai **IronRebellion-Carnage-Windows.zip** per intero ed esegui **Build/IronRe
 
 Scegli **Allenamento**, poi **Bersaglio**. Dopo Mobilità trovi sei esercizi dedicati alla motosega. Avvia la prova e premi **V** oppure **croce direzionale sinistra**. Con **T** o croce direzionale su ripristini sala, carburante, salute e munizioni. Il comando **G** o croce direzionale giù mostra collisioni, risorse, tempi e quantità degli effetti.
 
-Per una prova libera scegli una creatura normale, attiva l'aggressività e imposta Vulnerabili su No. Blocca un attacco con un parry o colpisci con la Revolver. Quando appare la striscia dorata sotto il bersaglio, avvicinati e attiva la motosega. Riserva due unità per Bastione, Sisma e Reggente.
+Inizi con tre cariche. Premi V davanti a una creatura comune per eliminarla con una carica. Contro Bastione, Sisma e Reggente la striscia dorata indica quando puoi eseguire il taglio finale. Anche su un bersaglio resistente ogni uso consuma una sola carica.
+
+Dopo il primo taglio, colpisci con la spada, il pompa o la Revolver. Il simbolo accanto a MOTOSEGA si riempie dal basso. Una scarica del pompa vale una volta anche se colpisci con tutti e nove i pallini.
 
 ## Sorgenti e contenuti
 
-- **Source/game.gd** integra gli eventi di contatto, le reazioni alle armi, l'animazione dei boss, l'interfaccia, il menu Splatter, la sala e gli effetti audio. **Source/controls.gd** contiene la nuova azione rimappabile e la vibrazione della motosega. **Source/spire.gd** integra il recupero del carburante.
+- **Source/game.gd** integra gli eventi di contatto, le reazioni alle armi, l'animazione dei boss, l'interfaccia, il menu Splatter, la sala e gli effetti audio. **Source/controls.gd** contiene la nuova azione rimappabile e la vibrazione della motosega. **Source/spire.gd** gestisce le ondate della Guglia senza ricariche automatiche.
 - **Source/blood.gd** gestisce la fisica dei residui, le macchie, la lente e le maschere di sporco. **Source/fragments.gd** contiene gli ingombri e i punti di ancoraggio generati. **Source/chainsaw.gd** gestisce la selezione del bersaglio, il consumo, la sequenza, la ripresa degli input e la protezione.
 - **Source/art** include gli atlanti brood, wounds, aberrations, saw, remains, spill, lens e masthead, oltre a 26 nuovi effetti sonori. La musica della 6.0 è invariata. I crediti sono nel manuale di avvio.
 - **Studio/rig.py** estende il rig dell'armatura. **Studio/brood.py**, **aberrations.py**, **splashes.py**, **saw.py**, **masthead.py** e **foley.py** generano le nuove risorse. Gli asset sono già pronti. Per rigenerarli esegui i sei script dalla radice in quest'ordine con Python 3.11, Pillow 13 e NumPy 2.4.6.

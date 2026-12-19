@@ -39,14 +39,15 @@ I tre tempi indicano avvio, attività e recupero a 60 fotogrammi al secondo. Un 
 
 ## Motosega e carburante
 
-Inizi ogni missione e ripartenza con due unità. In allenamento ne hai tre. Il limite è sempre tre. Il comando è rimappabile da Comandi. La croce sinistra mantiene la funzione di navigazione nei menu.
+Ogni partita parte con tre cariche piene. Passando alla missione successiva o riprendendo un settore conservi le cariche e il progresso. Il comando è rimappabile. La croce sinistra mantiene la navigazione nei menu.
 
-Avvicinati a meno di 63 pixel dal centro del bersaglio con un dislivello massimo di 43 pixel. Dai la precedenza ai bersagli con la striscia dorata. Un avversario resistente subisce un attacco da 4 danni che gli lascia almeno un punto vita e lo stordisce. Un nemico vulnerabile subisce un'esecuzione. Un colpo a vuoto non consuma carburante.
+Ogni utilizzo valido costa una sola carica. Senza bersaglio non spendi nulla. Avvicinati entro 63 pixel con un dislivello massimo di 43. La striscia dorata contrassegna i nemici eliminabili.
 
-- I nemici comuni sono vulnerabili con al massimo 3 punti vita o il 43% della salute, scegliendo la soglia maggiore. Stordimento, paralisi e alcune finestre di recupero aprono ulteriori opportunità.
-- Bastione e Sisma richiedono 2 unità per l'esecuzione. Porta la salute a 5 o meno, oppure al 72% o meno durante stordimento, paralisi o recupero.
-- Il Reggente richiede due unità e al massimo il 28% della salute. I tre boss finali non sono eseguibili. I cecchini con un tiro già agganciato sono esclusi dalla selezione.
-- Le eliminazioni con tecniche di spada diverse, le catene aeree, i parry perfetti, le scorte di munizioni raccolte e il completamento delle arene ricaricano il serbatoio. Ogni cinque punti di recupero ricevi un'unità. Le esecuzioni non finanziano il taglio successivo.
+- Razor, Furia, Iride, Arpia, Ago, Triade e Prisma cadono al primo utilizzo anche a salute piena. I cecchini già agganciati tornano selezionabili dopo lo sparo.
+- Bastione e Sisma subiscono 6 danni. A 6 punti vita o meno, oppure al 72% o meno durante stordimento, paralisi o recupero, la motosega esegue il colpo finale.
+- Il Reggente subisce 5 danni ed è eseguibile al 28% della salute. I tre boss subiscono 6 danni a contatto, senza esecuzione istantanea.
+- Una tecnica di spada ricarica il 20% di un simbolo, oppure il 25% se ha almeno 6 danni base. Il pompa dà il 30%, la Revolver il 35%, l’impulso il 25% e un proiettile respinto che colpisce il nemico il 20%.
+- Il primo danno valido di ogni attacco conta una sola volta, anche contro gruppi. Le mancate, il parry senza impatto di ritorno e la motosega non ricaricano. Il riempimento del simbolo parte dal basso. Al completamento la carica è pronta e l’eccedenza passa al simbolo seguente fino al limite di tre.
 - Il tempo di riuso è di 18 passi dopo il colpo di apertura e 52 dopo un'esecuzione. Durante la sequenza i pericoli restano fermi. Le difese e gli attacchi richiesti negli ultimi otto passi sono conservati per la ripresa. Hai 12 passi di protezione dopo un'esecuzione e 5 dopo il colpo di apertura.
 
 ### Sei finiture
