@@ -1,4 +1,4 @@
-IRON REBELLION   /   CARNAGE DEVELOP 1.1.0-D1   /   WINDOWS x64
+IRON REBELLION   /   CARNAGE DEVELOP 1.1.0-D2   /   WINDOWS x64
 
 Questa edizione contiene violenza grafica in pixel art. Per ridurre
 gli effetti apri IMPOSTAZIONI > SPLATTER prima di iniziare. I profili
@@ -9,7 +9,7 @@ AVVIO
 Estrai l'intera cartella Build. Apri IronRebellion-Carnage.exe e tieni accanto
 IronRebellion-Carnage.pck della stessa versione. Per evitare scambi
 con la stabile, estrai lo ZIP in una cartella separata. Il menu mostra
-DEVELOP 1.1.0-D1. Non servono installazione,
+DEVELOP 1.1.0-D2. Non servono installazione,
 connessione, browser o terminale. È richiesta una GPU con OpenGL 3.3.
 
 PRIMI PASSI
@@ -33,6 +33,13 @@ chiude la partita. RIPROVA ricomincia la campagna o la missione singola
 dall’inizio, anche nella Guglia. La sala di allenamento resta libera.
 Il menu mostra il record della difficoltà selezionata. Il record nella
 schermata iniziale è il migliore fra tutte le difficoltà.
+
+QUANDO PERDI UNA VITA
+Durante la scritta DIED il combattimento è sospeso. Se ti restano vite,
+rientri con la salute piena e una breve protezione. Altrimenti si apre il
+Game Over. In Impostazioni > Splatter disattiva Schizzi sullo schermo per
+togliere le colature. Il profilo Disattivato lascia il titolo e le parti
+dell’armatura senza effetti di sangue.
 
 COMANDI PREDEFINITI
 

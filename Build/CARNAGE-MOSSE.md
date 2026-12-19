@@ -1,4 +1,4 @@
-# Iron Rebellion · Carnage Develop 1.1.0-D1 · Le 30 tecniche
+# Iron Rebellion · Carnage Develop 1.1.0-D2 · Le 30 tecniche
 
 **L** indica il leggero (mouse sinistro, X su Xbox, Quadrato su PlayStation). **P** indica il pesante (mouse destro, Y, Triangolo). Premi L per attaccare. Rilascia P per colpire. Le direzioni corrispondono a WASD o allo stick sinistro, anche quando il fucile punta altrove.
 

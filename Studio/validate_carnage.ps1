@@ -16,7 +16,7 @@ function Start-CarnageCase([string]$name,[string]$flags) {
 }
 function Wait-CarnageCase($test) {
     $test.Process.WaitForExit()
-    $problem=Select-String -LiteralPath $test.Log -Pattern 'ERROR:|^FAIL |^WARNING:|^END |^FAILED=|^BENCHMARK|^REEL |^STRESS |^VERIFY |^CARNAGE ' | Select-Object -First 9
+    $problem=Select-String -LiteralPath $test.Log -Pattern 'ERROR:|^FAIL |^WARNING:|^END |^FAILED=|^BENCHMARK|^REEL |^STRESS |^DEATH |^VERIFY |^CARNAGE ' | Select-Object -First 9
     Write-Output "$($test.Name) exit=$($test.Process.ExitCode) $($problem.Line -join ' ')"
     $ok=$test.Process.ExitCode -eq 0 -and !($problem.Line -match 'ERROR:|^FAIL |^WARNING:|^FAILED=[1-9]')
     if ($test.Flags.Contains('--collaudo') -and !$test.Flags.Contains('--realtime')) {
@@ -24,6 +24,7 @@ function Wait-CarnageCase($test) {
         if (!($problem.Line -match $end)) { $ok=$false }
     }
     if ($test.Flags.Contains('--audit') -and !($problem.Line -match '^FAILED=0$')) { $ok=$false }
+    if ($test.Flags.Contains('--death-bench') -and !($problem.Line -match '^DEATH .*failures=0$')) { $ok=$false }
     $logs.Add([PSCustomObject]@{Case=$test.Name;Exit=$test.Process.ExitCode;Passed=$ok})
 }
 $fast='--headless --fixed-fps 60 --quit-after 60000 -- --collaudo'
@@ -38,6 +39,7 @@ try {
         Wait-CarnageCase (Start-CarnageCase 'gameplay' "$render -- --collaudo --foto --level1 --pad")
     } elseif ($Bench) {
         $mode='bench'
+        Wait-CarnageCase (Start-CarnageCase 'death' '--quit-after 2200 -- --carnage-gallery --death-bench --foto')
         foreach ($name in 'stress','performance') {
             $case=Start-CarnageCase $name $(if ($name -eq 'stress') {'--quit-after 3000 -- --stress'} else {'-- --collaudo --realtime --spire --arc'})
             $memory=@()

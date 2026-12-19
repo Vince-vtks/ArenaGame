@@ -143,7 +143,9 @@ var charge=0
 var heavy_queue=0
 var next_style=-1
 var hurt=0
-var death=0
+var demise=preload("res://death_sequence.gd").new()
+var death:bool:
+	get: return demise.phase!=demise.Phase.INACTIVE
 var land=0
 var accel=0
 var brake=0
@@ -275,6 +277,8 @@ func _ready():
 		for n in ["sky","far","mid","deck","boss","props"]:
 			tex[n+str(i)] = load("res://art/"+n+str(i)+".png")
 	if DisplayServer.get_name()!="headless": fluid.prime(tex)
+	# Godot can submit a canvas draw even on the headless display driver.
+	demise.prime()
 	for n in ["arc","bore","latch","shot","nova","boom","hurt","jump","take","click","bolt","hit","dash","guard","jet","clang","alarm","slice","smash"]:
 		clips[n] = load("res://art/"+n+".wav")
 	for s in SOUNDS:
@@ -305,7 +309,8 @@ func _ready():
 		testing=true
 		controls.virtual=true
 		read_input()
-		if "--stress" in OS.get_cmdline_user_args(): diagnostics.stress(self)
+		if "--death-bench" in OS.get_cmdline_user_args(): diagnostics.death_bench(self)
+		elif "--stress" in OS.get_cmdline_user_args(): diagnostics.stress(self)
 		else:
 			Engine.max_fps=0
 			diagnostics.gallery(self)
@@ -443,6 +448,15 @@ func read_input():
 	last=keys.duplicate()
 
 func menu(m):
+	if death:
+		if m=="pause":
+			demise.pause_after=true
+			return
+		demise.reset()
+		particles.clear()
+		fluid.clear()
+		shake=0
+		flash=0
 	if m=="pause" and lab: m="labmenu"
 	if m=="home" and lab:
 		lab=false
@@ -692,7 +706,7 @@ func reset_skills(refill):
 	notice_time=0
 	blade_credit=null
 	air_budget=3
-	for k in ["loading","recoil","charge","heavy_queue","hurt","death","land","accel","brake","failed","success","air_chain","age","streak","lockout","schedule","impact_ring","fire_link","guard_buffer","dash_buffer","carry"]:
+	for k in ["loading","recoil","charge","heavy_queue","hurt","land","accel","brake","failed","success","air_chain","age","streak","lockout","schedule","impact_ring","fire_link","guard_buffer","dash_buffer","carry"]:
 		set(k,0)
 	next_style=-1
 	connected=false
@@ -845,21 +859,18 @@ func hit(heavy_hit=false,source=Vector2.ZERO,damage=1):
 	sound("hurt")
 	spark(center(),RED,16)
 	if hp>0: return
-	blast(center(),true)
-	if one_life:
-		lives=0
-		save()
-		menu("over")
-		return
-	if not lab: lives-=1
-	death=37
-	if lives<=0:
-		save()
-	else:
-		hp=7
-		inv=145
-		charges=maxi(1,charges)
-		shots.clear()
+	if not lab: lives=0 if one_life else lives-1
+	if lives<=0: save()
+	shots.clear()
+	freeze=0
+	pending.clear()
+	key_buffer.clear()
+	guard_buffer=0
+	dash_buffer=0
+	fire_buffer=0
+	saw.buffer=0
+	buffer=0
+	demise.start(self)
 
 func kill_mob(m,damage,source="blast",dir=Vector2.UP,at=Vector2.ZERO,near=true,cut=-1,credit=null):
 	if m.hp<=0 or m.wait>0: return
@@ -1756,7 +1767,7 @@ func update_mobs():
 	schedule=maxi(0,schedule-1)
 	laser_gap=maxi(0,laser_gap-1)
 	update_curtain()
-	if mode=="over": return
+	if death or mode=="over": return
 	dispatch_lasers()
 	if death: return
 	var busy=0
@@ -1809,7 +1820,7 @@ func update_mobs():
 			continue
 		if m.active:
 			active_attack(m)
-			if mode!="play": return
+			if death or mode!="play": return
 			continue
 		if m.recover:
 			m.recover-=1
@@ -1879,7 +1890,7 @@ func update_boss():
 		boss.p.x-=55+cos(t*.025)*55
 	if stage==2: boss.p.x-=maxf(0,sin(t*.023))*138
 	if abs(hero.x-boss.p.x)<36 and abs(center().y-boss.p.y)<29: hit(false,boss.p,Balance.BOSS_TOUCH[tier])
-	if mode=="over": return
+	if death or mode=="over": return
 	if boss.cd==24:
 		boss.lock=center()
 		sound("alarm",.45)
@@ -2040,6 +2051,10 @@ func _physics_process(_dt):
 	clock+=1
 	if mode=="play": saw.advance_hud()
 	read_input()
+	if death:
+		demise.advance(self)
+		queue_redraw()
+		return
 	if lab and mode=="play":
 		if pressed.reset: room_setup()
 		if pressed.diag: lab_data=not lab_data
@@ -2075,10 +2090,7 @@ func _physics_process(_dt):
 		flash=maxi(0,flash-1)
 		banner=maxi(0,banner-1)
 		age_particles()
-		if death:
-			death-=1
-			if not death and lives<=0: menu("over")
-		elif cleared:
+		if cleared:
 			cleared-=1
 			if arena: boss_collapse()
 			if cleared%15==1: blast(boss.p+Vector2(randi_range(-40,40),randi_range(-30,30)),true)
@@ -2090,7 +2102,10 @@ func _physics_process(_dt):
 			if not cleared and mode=="play":
 				if arena: update_boss()
 				else: update_mobs()
-				if mode=="play": update_shots()
+				if mode=="play" and not death: update_shots()
+		if death:
+			queue_redraw()
+			return
 		if fluid.grime and tick%13==0 and not charge and not dash and not guard:
 			var point=blade_line(blade_frame())[1] if swing else hero+Vector2(face*25,-14)
 			fluid.spray(point,Vector2.DOWN,1,.6)
@@ -2213,7 +2228,6 @@ func pose(name,progress=-1.0,pace=4):
 	return data[0]+clampi(int(progress*data[1]),0,data[1]-1)
 
 func body_frame():
-	if death: return pose("death",1-death/37.0)
 	if hurt>7: return pose("recoil" if hurt_weight>1 else "hurt",1-(hurt-7)/6.0)
 	if hurt: return pose("stun",1-hurt/7.0)
 	if swing and swing_entry>=0 and age<mini(2,Moves.DATA[style][1]): return 3180+swing_entry*2+age
@@ -2388,7 +2402,7 @@ func world():
 		var f=saw.variant*24+saw.key()
 		sprite(saw.hand-cam,saw.facing,5000+f)
 		if audit or capture: execution_log[f]=execution_log.get(f,0)+1
-	elif hero.y-cam.y>=114: player(hero-cam)
+	elif not death and hero.y-cam.y>=114: player(hero-cam)
 	for s in shots:
 		var pos=s.p-cam
 		if s.damage:
@@ -2429,6 +2443,10 @@ func world():
 			else: draw_circle(pos,12-r*.35,Color(.23,.19,.29,r*.052))
 		else: draw_line(pos,pos-a[1],a[3],2)
 	fluid.paint_air(self,cam)
+	if death:
+		demise.paint_debris(self,cam)
+		demise.paint(self)
+		return
 	fluid.lens(self)
 	if flash: draw_rect(Rect2(0,0,480,270),Color(.7,1,1,flash*.05))
 	hud()
@@ -2584,7 +2602,7 @@ func _draw():
 	if mode in ["play","pause","labmenu"] or (mode in ["settings","help","splatter"] and previous in ["pause","labmenu"]):
 		world()
 		if mode=="play":
-			if device_time: label(device_message,240,74,ICE,1,true)
+			if device_time and not death: label(device_message,240,74,ICE,1,true)
 			return
 		draw_rect(Rect2(0,0,480,270),Color(.025,.025,.09,.67))
 	else:
@@ -2617,7 +2635,7 @@ func _draw():
 					draw_line(pos,v,Color("94142d"),1)
 					draw_circle(v,2,RED)
 		panel(292,227,177,37,INK)
-		label("DEVELOP  1.1.0-D1",380,232,ICE,1,true)
+		label("DEVELOP  1.1.0-D2",380,232,ICE,1,true)
 		label("RECORD  %08d"%best,324,250,GOLD)
 		choices(27,126,166)
 		label(accept_hint()+"   CONFERMA",29,255,Color("abbad0"))
@@ -2678,6 +2696,7 @@ func pilot():
 		if sector and camera_y<0: count_event("vertical_ticks")
 	stick=Vector2.ZERO
 	for k in keys: keys[k]=false
+	if death: return
 	if mode=="over" and one_life:
 		print("END over ",LEVELS[difficulty]," stage=",stage," lives=",lives," hp=",hp," hits=",test_hits," frames=",tests)
 		finish(0 if not lives and not hp and not failures else 1)
@@ -2895,17 +2914,17 @@ func checks():
 	inv=0
 	hp=1
 	hit()
-	verify(lives==2 and hp==7,"respawn")
-	death=0
+	verify(lives==2 and not hp and death,"life spent at impact")
+	for i in demise.RESPAWN_FRAMES: demise.advance(self)
+	verify(not death and hp==7 and inv==145,"respawn")
 	lives=1
 	inv=0
 	hp=1
 	score=77777
 	best=0
 	hit()
-	verify(death and body_frame()==348,"death animation")
-	death=0
-	menu("over")
+	verify(death and not hp and mode=="play","last life animation")
+	for i in demise.FINAL_FRAMES: demise.advance(self)
 	verify(lives==0 and mode=="over","game over")
 	var check=ConfigFile.new()
 	verify(check.load("user://collaudo_ir.cfg")==OK and check.get_value("game","record")==77777,"save and reload")
@@ -2926,6 +2945,7 @@ func checks():
 	interaction_checks()
 	diagnostics.checks(self)
 	diagnostics.develop_checks(self)
+	diagnostics.death_checks(self)
 	print("FAILED=",failures)
 	finish(failures)
 

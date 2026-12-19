@@ -1,8 +1,8 @@
-# Iron Rebellion · Carnage Develop 1.1.0-D1
+# Iron Rebellion · Carnage Develop 1.1.0-D2
 
 Edizione alternativa di Iron Rebellion 6.0 per Windows x64. Contiene violenza grafica in pixel art. Nel menu **Impostazioni → Splatter** puoi ridurre o disattivare sangue, schizzi e smembramenti. Il profilo iniziale è Carnage.
 
-Scarica lo [ZIP Windows della pre-release Develop](https://github.com/Vince-vtks/ArenaGame/releases/download/carnage-v1.1.0-develop.1/IronRebellion-Carnage-Develop-Windows.zip) e decomprimilo in una cartella separata. Apri **Build/IronRebellion-Carnage.exe** lasciando accanto il PCK. Il menu identifica la versione con **DEVELOP 1.1.0-D1**. I comandi e i record di Develop usano file distinti dalla stabile. Per avviare i sorgenti importa **Source/project.godot** in Godot 4.4.1 Standard e premi F5.
+Scarica lo [ZIP Windows della pre-release Develop](https://github.com/Vince-vtks/ArenaGame/releases/download/carnage-v1.1.0-develop.2/IronRebellion-Carnage-Develop-D2-Windows.zip) e decomprimilo in una cartella separata. Apri **Build/IronRebellion-Carnage.exe** lasciando accanto il PCK. Il menu identifica la versione con **DEVELOP 1.1.0-D2**. I comandi e i record di Develop usano file distinti dalla stabile. Per avviare i sorgenti importa **Source/project.godot** in Godot 4.4.1 Standard e premi F5.
 
 In **Impossibile** combatti con le stesse regole di Incubo e una sola vita. Al primo Game Over ricominci dall’inizio. Con il pompa ogni scorta dà fino a sei cartucce, per un massimo di 6 nel caricatore e 12 in riserva. La Revolver mantiene il limite di 6 + 6.
 
@@ -13,6 +13,12 @@ In **Impossibile** combatti con le stesse regole di Incubo e una sola vita. Al p
 - [Rapporto di collaudo della versione 1.0](Rapporto-Carnage.md)
 - [Registro di sviluppo](Registro-Carnage.md)
 - [Galleria delle catture, inclusa nei sorgenti](Verifica-Carnage/Galleria.html)
+
+## Sequenza di morte
+
+Quando perdi una vita, l’armatura esplode e compare **DIED**. La sequenza dura 0,9 secondi prima del rientro e 1,3 prima del Game Over. In **Impostazioni → Splatter** puoi intervenire separatamente su sangue, colature sullo schermo, frammenti e scossa della telecamera.
+
+**Source/death_sequence.gd** coordina le fasi. **Source/death_letters.gd** contiene i profili originali delle lettere e le parti dell’armatura. Il test grafico salva i fotogrammi chiave. Con gli argomenti di gioco `--carnage-gallery --death-frames` salva tutti i fotogrammi di entrambe le transizioni.
 
 ## Una prima prova
 

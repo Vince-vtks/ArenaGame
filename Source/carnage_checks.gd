@@ -605,7 +605,9 @@ func develop_checks(g):
 	var previous=g.level_record(g.NIGHTMARE)
 	g.inv=0
 	g.hit(true,Vector2.ZERO,7)
-	g.verify(g.mode=="over" and not g.lives and not g.hp and not g.death,"first death ends run immediately")
+	g.verify(g.mode=="play" and not g.lives and not g.hp and g.death,"first death locks the result immediately")
+	for frame in g.demise.FINAL_FRAMES: g.demise.advance(g)
+	g.verify(g.mode=="over" and not g.death,"first death goes straight to game over after stamp")
 	g.verify(g.options()==["RIPROVA","TORNA AL MENU"],"checkpoint recovery forbidden")
 	var saved=ConfigFile.new()
 	g.verify(saved.load("user://collaudo_ir.cfg")==OK and saved.get_value("records","IMPOSSIBILE",0)==g.score and g.level_record(g.NIGHTMARE)==previous,"independent saved record")
@@ -616,6 +618,8 @@ func develop_checks(g):
 	g.hp=1
 	g.bullet(g.center()-Vector2(12,0),Vector2.RIGHT,24,0,g.Balance.SNIPER)
 	g.update_shots()
+	g.verify(g.death and not g.shots,"fatal sniper round starts once")
+	for frame in g.demise.FINAL_FRAMES: g.demise.advance(g)
 	g.verify(g.mode=="over" and g.hp==0 and g.lives==0,"fatal sniper round")
 	g.nav_tap(JOY_BUTTON_A)
 	g.verify(g.stage==g.TOWER and not g.sector and g.lives==1,"single mission restarts at first floor")
@@ -624,7 +628,9 @@ func develop_checks(g):
 		g.new_game()
 		g.inv=0
 		g.hit(false,Vector2.ZERO,7)
-		g.verify(g.death and g.hp==7 and g.lives==2,"ordinary respawn "+str(level))
+		g.verify(g.death and not g.hp and g.lives==2,"ordinary loss "+str(level))
+		for frame in g.demise.RESPAWN_FRAMES: g.demise.advance(g)
+		g.verify(not g.death and g.hp==7 and g.lives==2,"ordinary respawn "+str(level))
 		g.menu("over")
 		g.verify(g.options()[0]=="RIPRENDI SETTORE","ordinary continue "+str(level))
 	g.difficulty=1
@@ -684,7 +690,19 @@ func develop_gallery(g):
 	g.dash_cd=21
 	await g.snapshot("scorta")
 	g.hit(true,Vector2.ZERO,7)
+	for i in g.demise.FINAL_FRAMES:
+		if i in [0,5,11,15,20,32,49,68,75] or "--death-frames" in OS.get_cmdline_user_args():
+			await g.snapshot("died-%02d"%i)
+		g.demise.advance(g)
 	await g.snapshot("sconfitta")
+	g.difficulty=1
+	g.new_game()
+	g.sandbox_case()
+	g.hit(true,Vector2.ZERO,7)
+	for i in g.demise.RESPAWN_FRAMES:
+		if "--death-frames" in OS.get_cmdline_user_args(): await g.snapshot("return-%02d"%i)
+		g.demise.advance(g)
+	await g.snapshot("respawn")
 	g.lab=true
 	g.room_setup()
 	g.lab_data=true
@@ -693,3 +711,115 @@ func develop_gallery(g):
 	g.lab=false
 	g.difficulty=1
 	g.new_game()
+
+func finish_sequence(g):
+	for frame in g.demise.duration: g.demise.advance(g)
+
+func death_checks(g):
+	var d=g.demise
+	var fx=g.fluid
+	g.lab=false
+	g.weapon=0
+	for level in g.LEVELS.size():
+		g.difficulty=level
+		g.new_game()
+		var attempts=g.lives
+		for left in range(attempts-1,-1,-1):
+			g.inv=0
+			g.clip=3
+			g.reserve=8
+			g.saw.fuel=1
+			g.saw.points=45
+			g.bullet(g.center()-Vector2(12,0),Vector2.RIGHT,24,0,g.Balance.SNIPER)
+			g.bullet(g.center()-Vector2(12,0),Vector2.RIGHT,24,0,g.Balance.SNIPER)
+			g.hp=1
+			g.update_shots()
+			var stamp=g.stats.get("death_sequence",0)
+			g.verify(g.death and g.hp==0 and g.lives==left and g.shots.is_empty() and stamp==attempts-left,"single lethal collision %d/%d"%[level,left])
+			g.verify(fx.drops.size()>=300 and fx.bits.size()>=16 and d.plates.size()==9,"whole player burst")
+			var seen=[]
+			var valid=true
+			var total=d.RESPAWN_FRAMES if left else d.FINAL_FRAMES
+			for i in total:
+				if not seen.has(d.phase): seen.append(d.phase)
+				g.hit(true,Vector2.ZERO,99)
+				valid=valid and d.age==i and g.hp==0 and g.mode=="play" and g.lives==left
+				d.advance(g)
+			g.verify(valid and seen==[d.Phase.BURST,d.Phase.FLOW,d.Phase.STAMP,d.Phase.HOLD,d.Phase.EXIT] and g.stats.death_sequence==stamp,"all phases without duplicate hit")
+			g.verify(not g.death and not d.plates and not d.streams and not d.flecks and not g.particles and not fx.bits and not fx.drops and not fx.stains and not fx.glass,"cleanup before handoff")
+			g.verify(g.clip==3 and g.reserve==8 and g.saw.fuel==1 and g.saw.points==45,"resources kept")
+			if left:
+				g.hit(true,Vector2.ZERO,7)
+				g.verify(g.hp==7 and g.mode=="play" and g.inv==145 and g.lives==left,"protected respawn")
+			else: g.verify(g.mode=="over" and g.hp==0,"game over after final stamp")
+	g.difficulty=1
+	g.new_game()
+	for profile in 4:
+		g.lab=true
+		g.room_setup()
+		fx.preset(profile)
+		g.hit(true,Vector2.ZERO,7)
+		g.verify(g.death and (d.streams.is_empty()==(profile==0)) and (fx.bits.is_empty()==(profile<2)),"splatter preset "+str(profile))
+		finish_sequence(g)
+		g.verify(g.hp==7 and g.lives==3,"training reset without lost life")
+	g.lab=false
+	g.new_game(g.TOWER)
+	g.start_level(4)
+	g.inv=0
+	fx.option[1]=0
+	g.hit(true,Vector2.ZERO,7)
+	d.advance(g)
+	g.verify(fx.drops and not d.streams and d.origin.y<0,"tower coordinates and lens disabled")
+	g.menu("pause")
+	finish_sequence(g)
+	g.verify(g.mode=="pause" and not g.death and g.hp==7,"deferred pause after focus loss")
+	g.menu("play")
+	fx.preset(3)
+	g.inv=0
+	g.hit(true,Vector2.ZERO,7)
+	g.menu("home")
+	g.verify(not g.death and not fx.drops and not g.particles and not d.streams,"cancel on scene exit")
+	g.new_game()
+
+func death_bench(g):
+	var d=g.demise
+	var intervals=[]
+	var previous=0
+	var high=0
+	var fx=g.fluid
+	var rendered=0
+	g.difficulty=1
+	g.lab=false
+	g.new_game()
+	fx.preset(3)
+	for cycle in 12:
+		g.sandbox_case()
+		g.lives=1 if cycle%2 else 2
+		if cycle%3==0: g.hero.y=90
+		for j in 14: g.spawn(36+j%7*67,228-int(j/7)*92,j%10)
+		g.animation_log.clear()
+		g.hit(true,Vector2.ZERO,7)
+		var total=d.duration
+		if g.capture and g.fx and not cycle:
+			g.verify(g.pool.any(func(p):return p.playing and p.stream==g.clips.boom),"audible explosion triggered")
+		for i in total:
+			g.queue_redraw()
+			await RenderingServer.frame_post_draw
+			var now=Time.get_ticks_usec()
+			if g.capture and g.fx and not cycle and i==d.IMPACT_AT:
+				g.verify(g.pool.any(func(p):return p.playing and p.stream==g.clips.smash),"stamp audio triggered")
+			if cycle and previous: intervals.append(now-previous)
+			previous=now
+			rendered+=1
+			d.advance(g)
+		g.verify(g.animation_log.is_empty() and not g.death,"no player on either drawing layer "+str(cycle))
+		if g.mode=="play":
+			g.queue_redraw()
+			await RenderingServer.frame_post_draw
+			g.verify(not g.animation_log.is_empty(),"player drawn on respawn")
+		if cycle==3: high=fx.made
+		previous=0
+	# Different floor heights can increase peak stain demand, never exceed the caps.
+	g.verify(fx.made<=fx.CAPS[0]+fx.CAPS[1]+fx.CAPS[2] and not fx.drops and not fx.stains and not fx.bits,"bounded pool after 12 deaths")
+	print("DEATH rendered=",rendered," frame_ms[mean,p99,max]=",metrics(intervals)," objects=",high,"/",fx.made," failures=",g.failures)
+	g.finish(g.failures)
